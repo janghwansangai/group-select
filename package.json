@@ -1,0 +1,39 @@
+{
+  "name": "group-select",
+  "productName": "반편성 도우미",
+  "private": true,
+  "version": "1.0.0",
+  "description": "초등학교 반편성(진급 반 배정) 도우미 — 성별·학습부진·지도요구·분리 조건을 고르게 맞춰 반을 나눕니다.",
+  "author": "다있쌤 로디",
+  "homepage": "https://github.com/janghwansangai/group-select",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node scripts/copy-dist.mjs",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
+    "exceljs": "^4.4.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "2.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zustand": "^4.5.7"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

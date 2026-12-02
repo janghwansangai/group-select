@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+electron/app/
+반편성 프로그램.html
+.claude/
+.wrangler/
+.DS_Store
+*.log

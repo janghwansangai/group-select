@@ -1,0 +1,47 @@
+appId: kr.hwansang.groupselect
+# 실행 파일·번들 이름은 영문 (맥에서 한글 실행 파일 이름은 시작하자마자 종료되는 문제가 있음)
+# 화면·메뉴·바로가기에는 한글 이름 '반편성 도우미'를 씁니다.
+productName: GroupSelect
+copyright: 만든 이 다있쌤 로디
+directories:
+  output: release
+  buildResources: build
+files:
+  - electron/main.cjs
+  - electron/preload.cjs
+  - electron/app/index.html
+  - package.json
+publish:
+  provider: github
+  owner: janghwansangai
+  repo: group-select
+  releaseType: draft
+mac:
+  category: public.app-category.education
+  icon: build/icon.png
+  target:
+    - target: dmg
+      arch: universal
+  # 애플 개발자 서명이 없으므로 ad-hoc 서명 (처음 열 때 '그래도 열기' 필요)
+  identity: '-'
+  hardenedRuntime: false
+  artifactName: GroupSelect-mac.${ext}
+  extendInfo:
+    CFBundleDisplayName: 반편성 도우미
+dmg:
+  title: 반편성 도우미 ${version}
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: x64
+  artifactName: GroupSelect-Setup.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: 반편성 도우미
+  uninstallDisplayName: 반편성 도우미
+  installerLanguages:
+    - ko_KR
+  language: '1042'
+  deleteAppDataOnUninstall: false
