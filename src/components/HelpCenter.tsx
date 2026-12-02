@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { APP_NAME, APP_VERSION, AUTHOR, RELEASES_URL, TOOLS_LABEL, TOOLS_URL } from '../config';
-import { openBugReport } from '../lib/bugReport';
+import { bugReportPageUrl, openBugReport } from '../lib/bugReport';
 import { checkForUpdate, dismissUpdate, installDesktopUpdate, updateEnabled, useUpdate } from '../lib/update';
-import { toast } from '../store';
+import { toast, useToasts } from '../store';
 import { Button, Icon, Modal } from './ui';
 
 // ── 도움말 열기/닫기 상태 ────────────────────────────────────
@@ -11,8 +11,26 @@ type SectionId = 'start' | 'roster' | 'settings' | 'result' | 'board' | 'output'
 const useHelp = create<{ open: boolean; section: SectionId }>(() => ({ open: false, section: 'start' }));
 export const openHelp = (section: SectionId = 'start') => useHelp.setState({ open: true, section });
 
-function reportBug() {
-  if (openBugReport() === 'offline') toast('인터넷에 연결되어 있지 않아 오류 신고 창을 열 수 없어요.', 'warn');
+// 오류 신고 창은 누를 때 처음 불러옴 (그 전에는 바깥 스크립트를 실행하지 않음)
+let reporting = false;
+async function reportBug() {
+  if (reporting) return;
+  reporting = true;
+  let waitId = 0;
+  const slow = setTimeout(() => (waitId = toast('오류 신고 창을 불러오는 중이에요…', 'info')), 400);
+  try {
+    const r = await openBugReport();
+    if (r === 'offline') toast('인터넷에 연결되어 있지 않아 오류 신고 창을 열 수 없어요.', 'warn');
+    else if (r === 'failed')
+      toast('오류 신고 창을 불러오지 못했어요. 신고 페이지에서 보내 주세요.', 'warn', {
+        label: '신고 페이지 열기',
+        run: () => window.open(bugReportPageUrl(), '_blank', 'noopener'),
+      });
+  } finally {
+    clearTimeout(slow);
+    if (waitId) useToasts.getState().dismiss(waitId);
+    reporting = false;
+  }
 }
 
 async function manualUpdateCheck() {
@@ -502,7 +520,7 @@ function HelpSection({ id, go }: { id: SectionId; go: (id: SectionId) => void })
           <h4>개인정보와 인터넷 사용</h4>
           <p>학생 명단과 배정 결과는 <b>이 컴퓨터 안에만</b> 저장되며 어디로도 보내지 않습니다. 인터넷은 아래 경우에만 씁니다.</p>
           <ul>
-            <li><b>오류 신고 창 불러오기</b> — 프로그램을 열 때 신고 창을 미리 불러옵니다. 이때 학생 정보는 오가지 않아요.</li>
+            <li><b>오류 신고 창 불러오기</b> — <b>‘오류 신고’를 누를 때만</b> 신고 창을 불러옵니다. 누르기 전에는 바깥 서버에 연결하지 않으며, 이때 학생 정보는 오가지 않아요.</li>
             <li><b>오류 신고 보내기</b> — 신고 창에 직접 적은 내용과, 아래쪽 ‘화면 정보…함께 보내기’를 켠 경우 브라우저 종류·화면 크기·파일 주소·지금 화면 이름·최근 오류 메시지가 전송됩니다. 신고 내용에 학생 이름 등 개인정보는 적지 마세요.</li>
             {updateEnabled && <li><b>새 버전 확인</b> — 최신 버전 번호를 조회하고, 윈도우 설치판은 새 버전을 미리 내려받습니다.</li>}
           </ul>
