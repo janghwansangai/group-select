@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button, Icon, Modal, Segmented } from './ui';
-import { FIELD_LABELS, buildStudents, parseTSV, readWorkbook, resolveAvoid, tableFromRows, type FieldKey, type ParsedTable } from '../lib/importer';
+import { FIELD_LABELS, buildStudents, parseTSV, readWorkbook, resolveRelations, tableFromRows, type FieldKey, type ParsedTable } from '../lib/importer';
 import { useStore, toast } from '../store';
 import { snapshot } from '../persist';
 import { downloadTemplate } from '../lib/exporter';
 import { range } from '../lib/util';
 
 type Mode = 'replace' | 'classes' | 'append';
-const FIELD_OPTIONS: FieldKey[] = ['skip', 'oldClass', 'number', 'name', 'gender', 'transfer', 'slow', 'care', 'avoid', 'note'];
+const FIELD_OPTIONS: FieldKey[] = ['skip', 'oldClass', 'number', 'name', 'gender', 'transfer', 'slow', 'care', 'avoid', 'twins', 'together', 'note'];
 
 export function ImportDialog({ initialTab, onClose }: { initialTab: 'file' | 'paste'; onClose: () => void }) {
   const project = useStore((s) => s.project);
@@ -75,14 +75,12 @@ export function ImportDialog({ initialTab, onClose }: { initialTab: 'file' | 'pa
     } else if (mode === 'append') {
       merged = [...project.students, ...result.students];
     }
-    const valid = new Set(merged.map((s) => s.id));
-    merged = merged.map((s) => ({ ...s, avoid: s.avoid.filter((a) => valid.has(a)) }));
-    const { students, unresolved } = resolveAvoid(merged);
+    const { students, unresolved } = resolveRelations(merged);
     setStudents(students);
     if (mode === 'replace' && project.assignment) useStore.getState().load({ ...useStore.getState().project, assignment: null, locks: {}, lastRun: null });
     const maxClass = Math.max(...students.map((s) => s.oldClass));
     if (maxClass > project.meta.oldClassCount || mode === 'replace') useStore.getState().updateMeta({ oldClassCount: maxClass });
-    toast(`${result.students.length}명의 명단을 반영했습니다.${unresolved ? ` 연결하지 못한 분리 학생 ${unresolved}건은 명단에서 확인하세요.` : ''}`, unresolved ? 'warn' : 'ok');
+    toast(`${result.students.length}명의 명단을 반영했습니다.${unresolved ? ` 연결하지 못한 분리·쌍둥이·같은 반 학생 ${unresolved}건은 명단에서 확인하세요.` : ''}`, unresolved ? 'warn' : 'ok');
     onClose();
   };
 

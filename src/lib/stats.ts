@@ -1,5 +1,6 @@
 import type { Assignment, NumberingMode, Project, Student } from '../types';
 import { koCompare } from './util';
+import { activeRules, type RuleKind, type RuleLink } from './relations';
 
 export interface ClassStats {
   cls: number;
@@ -17,12 +18,23 @@ export interface ClassStats {
   oldCounts: Record<number, number>;
 }
 
+/** 지키지 못한 조건 한 건 */
+export interface Violation {
+  a: Student;
+  b: Student;
+  kind: RuleKind;
+  apart: boolean; // true: 다른 반이어야 하는데 같은 반 / false: 같은 반이어야 하는데 다른 반
+  ca: number;
+  cb: number;
+}
+
 export interface Overview {
   classes: ClassStats[];
   unassigned: Student[];
-  violationPairs: [Student, Student][];
+  violations: Violation[];
   violatingIds: Set<string>;
-  conflictsOf: Map<string, Student[]>;
+  /** 학생 id → 그 학생이 걸린 위반 (상대 학생 기준) */
+  conflictsOf: Map<string, RuleLink[]>;
 }
 
 /** 균형 계산에 포함되는 학생인가 (전학예정 학생은 정원 제외 모드일 때 제외) */
@@ -43,7 +55,6 @@ export function computeOverview(p: Project, assignment: Assignment | null = p.as
     classes.push({ cls: k, total: 0, m: 0, f: 0, transfer: 0, active: 0, slow: 0, careSum: 0, careAvg: 0, high: 0, violations: 0, maxSameOld: 0, oldCounts: {} });
   }
   const unassigned: Student[] = [];
-  const byId = new Map(p.students.map((s) => [s.id, s]));
   const th = p.settings.highThreshold;
   for (const s of p.students) {
     const c = classOf(assignment, s.id, K);
@@ -64,32 +75,31 @@ export function computeOverview(p: Project, assignment: Assignment | null = p.as
       if (s.care >= th && s.care > 0) st.high++;
     }
   }
-  const violationPairs: [Student, Student][] = [];
+  const violations: Violation[] = [];
   const violatingIds = new Set<string>();
-  const conflictsOf = new Map<string, Student[]>();
-  for (const s of p.students) {
-    const c = classOf(assignment, s.id, K);
-    if (!c) continue;
-    for (const oid of s.avoid) {
-      const o = byId.get(oid);
-      if (!o) continue;
-      if (classOf(assignment, o.id, K) === c) {
-        violatingIds.add(s.id);
-        const arr = conflictsOf.get(s.id) || [];
-        arr.push(o);
-        conflictsOf.set(s.id, arr);
-        if (s.id < o.id) {
-          violationPairs.push([s, o]);
-          classes[c - 1].violations++;
-        }
-      }
-    }
+  const conflictsOf = new Map<string, RuleLink[]>();
+  const note = (s: Student, l: RuleLink) => {
+    violatingIds.add(s.id);
+    const arr = conflictsOf.get(s.id);
+    if (arr) arr.push(l);
+    else conflictsOf.set(s.id, [l]);
+  };
+  for (const r of activeRules(p)) {
+    const ca = classOf(assignment, r.a.id, K);
+    const cb = classOf(assignment, r.b.id, K);
+    if (!ca || !cb) continue; // 배정되지 않은 학생은 따지지 않음
+    if (r.apart ? ca !== cb : ca === cb) continue;
+    violations.push({ a: r.a, b: r.b, kind: r.kind, apart: r.apart, ca, cb });
+    note(r.a, { other: r.b, kind: r.kind, apart: r.apart });
+    note(r.b, { other: r.a, kind: r.kind, apart: r.apart });
+    classes[ca - 1].violations++;
+    if (cb !== ca) classes[cb - 1].violations++;
   }
   for (const st of classes) {
     st.careAvg = st.active ? st.careSum / st.active : 0;
     st.maxSameOld = Math.max(0, ...Object.values(st.oldCounts));
   }
-  return { classes, unassigned, violationPairs, violatingIds, conflictsOf };
+  return { classes, unassigned, violations, violatingIds, conflictsOf };
 }
 
 export function spread(vals: number[]): { min: number; max: number; diff: number } {

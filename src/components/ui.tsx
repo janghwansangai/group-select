@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes 
 import { create } from 'zustand';
 import type { Student } from '../types';
 import { careColor, classColor, classTextColor } from '../lib/colors';
+import { byIdOf, ruleProblem, RULE_SHORT, sameNameMap, type RuleLink } from '../lib/relations';
+import { useStore } from '../store';
 
 // ── 아이콘 ─────────────────────────────────────────────────
 const ICONS: Record<string, ReactNode> = {
@@ -50,6 +52,9 @@ const ICONS: Record<string, ReactNode> = {
   bug: (<><rect x="8" y="6" width="8" height="14" rx="4" /><path d="M9 6.5 7.5 4M15 6.5 16.5 4M8 11H4M20 11h-4M8 16H4.5M19.5 16H16M12 10v9" /></>),
   external: (<><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></>),
   book: (<><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z" /><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" /></>),
+  link: (<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>),
+  twins: (<><circle cx="8" cy="7" r="3.2" /><circle cx="16" cy="7" r="3.2" /><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h2a4.5 4.5 0 0 1 4.5 4.5V20" /><path d="M10.5 20v-1.5A4.5 4.5 0 0 1 15 14h2a4.5 4.5 0 0 1 4.5 4.5V20" /></>),
+  idcard: (<><rect x="2.5" y="5" width="19" height="14" rx="2" /><circle cx="8.5" cy="11" r="2.3" /><path d="M5 16.5a3.6 3.6 0 0 1 7 0" /><path d="M14.5 10h4M14.5 13.5h3" /></>),
   gift: (<><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></>),
 };
 
@@ -235,13 +240,27 @@ export function GenderMark({ g }: { g: string }) {
   return <span className={`gender-mark g-${g || 'U'}`}>{g === 'M' ? '남' : g === 'F' ? '여' : '?'}</span>;
 }
 
-export function StudentTags({ s, violation, locked, showCare = true }: { s: Student; violation?: Student[]; locked?: boolean; showCare?: boolean }) {
+/** '3-12 김민준' 처럼 이전 반-번호와 이름 */
+export const whoLabel = (s: Student) => `${s.oldClass}-${s.number} ${s.name}`;
+
+export function StudentTags({ s, violation, locked, showCare = true }: { s: Student; violation?: RuleLink[]; locked?: boolean; showCare?: boolean }) {
+  const students = useStore((st) => st.project.students);
+  const byId = byIdOf(students);
+  const same = sameNameMap(students).get(s.id);
+  const names = (ids: string[]) => ids.map((id) => byId.get(id)).filter((x): x is Student => !!x).map(whoLabel).join(', ');
+  const bad = new Set((violation ?? []).map((v) => v.kind));
   return (
     <span className="tags">
       {locked && (
         <span className="tag tag-lock" title="위치 잠금 (재배정해도 이 반에 유지)">
           <Icon name="lock" size={11} strokeWidth={2.5} />
         </span>
+      )}
+      {s.twins.length > 0 && !bad.has('twin') && (
+        <span className="tag tag-twin" title={`쌍둥이: ${names(s.twins)}`}>쌍둥이</span>
+      )}
+      {same && !bad.has('sameName') && (
+        <span className="tag tag-same" title={`동명이인: ${same.map(whoLabel).join(', ')}`}>동명</span>
       )}
       {s.transfer && <span className="tag tag-transfer" title="전학예정">전학</span>}
       {s.slow && <span className="tag tag-slow" title="학습부진">부진</span>}
@@ -250,17 +269,24 @@ export function StudentTags({ s, violation, locked, showCare = true }: { s: Stud
           {s.care}
         </span>
       )}
-      {violation && violation.length > 0 ? (
-        <span className="tag tag-violation" title={`같은 반 불가 학생과 같은 반: ${violation.map((v) => v.name).join(', ')}`}>
+      {violation && violation.length > 0 && (
+        <span className="tag tag-violation" title={violation.map((v) => `${ruleProblem(v.kind, v.apart)}: ${whoLabel(v.other)}`).join('\n')}>
           <Icon name="alert" size={11} strokeWidth={2.5} />
-          분리
+          {RULE_SHORT[violation[0].kind]}
         </span>
-      ) : s.avoid.length > 0 ? (
-        <span className="tag tag-avoid" title={`분리 학생 ${s.avoid.length}명`}>
+      )}
+      {s.avoid.length > 0 && !bad.has('avoid') && (
+        <span className="tag tag-avoid" title={`분리 학생(같은 반 불가): ${names(s.avoid)}`}>
           <Icon name="ban" size={11} strokeWidth={2.5} />
           {s.avoid.length}
         </span>
-      ) : null}
+      )}
+      {s.together.length > 0 && !bad.has('together') && (
+        <span className="tag tag-together" title={`같은 반 배정: ${names(s.together)}`}>
+          <Icon name="link" size={11} strokeWidth={2.5} />
+          {s.together.length}
+        </span>
+      )}
       {s.note && (
         <span className="tag tag-note" title={s.note}>
           <Icon name="note" size={11} strokeWidth={2.5} />

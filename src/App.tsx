@@ -148,8 +148,8 @@ function Main() {
           : { text: '명단 먼저', state: 'off', tip: '1단계에서 명단을 먼저 넣어 주세요' };
       case 'result':
         if (!ov) return { text: '배정 후 사용', state: 'off', tip: '2단계에서 반 배정을 실행하면 사용할 수 있어요' };
-        return ov.violationPairs.length
-          ? { text: `분리 위반 ${ov.violationPairs.length}쌍`, state: 'warn', tip: '같은 반이 되면 안 되는 학생이 같은 반에 있어요' }
+        return ov.violations.length
+          ? { text: `조건 위반 ${ov.violations.length}건`, state: 'warn', tip: '분리·쌍둥이·동명이인·같은 반 배정 조건을 지키지 못한 학생이 있어요' }
           : { text: '확인·수정', state: 'idle', tip: '배정 결과를 확인하고 학생을 맞바꿀 수 있어요' };
       case 'board':
         return has

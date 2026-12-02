@@ -7,6 +7,7 @@ import { classOf, computeOverview, newNumberMap, oldClassList, sortForNumbering 
 import { classColor } from '../lib/colors';
 import { range } from '../lib/util';
 import { useSwapCheck } from '../lib/useSwapCheck';
+import { ruleProblem } from '../lib/relations';
 
 type GF = 'all' | Gender;
 
@@ -137,20 +138,22 @@ export function ResultPage() {
         </section>
       )}
 
-      {ov.violationPairs.length > 0 && (
+      {ov.violations.length > 0 && (
         <div className="callout danger">
           <Icon name="alert" size={16} />
           <div>
-            <strong>같은 반이면 안 되는 학생이 같은 반에 있어요 ({ov.violationPairs.length}건)</strong>
+            <strong>꼭 지킬 조건을 지키지 못한 학생이 있어요 ({ov.violations.length}건)</strong>
             <div className="viol-list">
-              {ov.violationPairs.map(([a, b]) => {
-                const c = classOf(assignment, a.id, K)!;
-                return (
-                  <button key={a.id + b.id} className="viol-item" onClick={() => { setRightCls(c); setSel(a.id); }}>
-                    {meta.toGrade}-{c}반: {a.name} · {b.name}
-                  </button>
-                );
-              })}
+              {ov.violations.map((v) => (
+                <button key={v.a.id + v.b.id} className="viol-item" onClick={() => { setRightCls(v.ca); setSel(v.a.id); }} title="눌러서 학생 선택 → 맞바꾸기나 반 이동으로 고치세요">
+                  <span className="viol-kind">{ruleProblem(v.kind, v.apart)}</span>
+                  {v.apart ? (
+                    <>{meta.toGrade}-{v.ca}반: {v.a.name} · {v.b.name}</>
+                  ) : (
+                    <>{v.a.name}({meta.toGrade}-{v.ca}) · {v.b.name}({meta.toGrade}-{v.cb})</>
+                  )}
+                </button>
+              ))}
             </div>
           </div>
         </div>
@@ -321,7 +324,8 @@ function candClass(r: ReturnType<ReturnType<typeof useSwapCheck>>): string {
 
 function SwapHint({ r }: { r: ReturnType<ReturnType<typeof useSwapCheck>> }) {
   if (!r || r.same) return null;
-  if (r.conflict) return <span className="swap-hint bad">⚠ 분리 충돌</span>;
+  if (r.conflict) return <span className="swap-hint bad" title="바꾸면 꼭 지킬 조건이 깨져요">⚠ {r.conflict}</span>;
   if (r.genderDiff) return <span className="swap-hint warn">⇄ 성별 다름</span>;
+  if (r.fixes) return <span className="swap-hint ok" title="바꾸면 지키지 못한 조건이 해결돼요">⇄ 조건 해결</span>;
   return <span className="swap-hint ok">⇄ 교체</span>;
 }

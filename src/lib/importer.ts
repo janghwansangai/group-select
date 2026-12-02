@@ -1,7 +1,8 @@
 import type { Gender, Student } from '../types';
 import { uid } from './util';
+import { cleanRelations, RAW_KEY, REL_KEYS } from './relations';
 
-export type FieldKey = 'oldClass' | 'number' | 'name' | 'gender' | 'transfer' | 'slow' | 'care' | 'avoid' | 'note' | 'skip';
+export type FieldKey = 'oldClass' | 'number' | 'name' | 'gender' | 'transfer' | 'slow' | 'care' | 'avoid' | 'twins' | 'together' | 'note' | 'skip';
 
 export const FIELD_LABELS: Record<FieldKey, string> = {
   oldClass: '반',
@@ -12,16 +13,22 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   slow: '학습부진',
   care: '지도요구',
   avoid: '분리학생',
+  twins: '쌍둥이',
+  together: '같은반배정',
   note: '기타',
   skip: '(사용 안 함)',
 };
 
-export const TEMPLATE_ORDER: FieldKey[] = ['oldClass', 'number', 'name', 'gender', 'transfer', 'slow', 'care', 'avoid', 'note'];
+export const TEMPLATE_ORDER: FieldKey[] = ['oldClass', 'number', 'name', 'gender', 'transfer', 'slow', 'care', 'avoid', 'twins', 'together', 'note'];
+/** 예전 양식(쌍둥이·같은반배정 열 없음) — 머리글 없이 붙여넣었을 때 열 수로 구분 */
+const LEGACY_ORDER: FieldKey[] = ['oldClass', 'number', 'name', 'gender', 'transfer', 'slow', 'care', 'avoid', 'note'];
 
 const SYNONYMS: [FieldKey, RegExp][] = [
   ['transfer', /전학/],
   ['slow', /부진|기초학력|학습지원/],
   ['care', /지도|요구|수치|점수|난이도/],
+  ['twins', /쌍둥이|쌍생|다둥이/],
+  ['together', /같은\s*반\s*(배정|희망|요청|필수)|함께|동반/],
   ['avoid', /분리|같은\s*반|불가|제외\s*학생|피해/],
   ['note', /기타|비고|메모|특기|내용|참고/],
   ['oldClass', /^(현재\s*)?(반|학급|이전\s*반|class)$/i],
@@ -130,12 +137,13 @@ function guessMapping(body: string[][], width: number): FieldKey[] {
     take(numCols[numCols.length - 1], 'number');
   } else if (numCols.length === 1) take(numCols[0], 'number');
   if (nameIdx < 0 && width >= 3) {
-    // 템플릿 순서로 간주
-    return TEMPLATE_ORDER.slice(0, width).concat(new Array(Math.max(0, width - TEMPLATE_ORDER.length)).fill('skip'));
+    // 템플릿 순서로 간주 (열이 11개 이상이면 새 양식)
+    const order = width >= TEMPLATE_ORDER.length ? TEMPLATE_ORDER : LEGACY_ORDER;
+    return order.slice(0, width).concat(new Array(Math.max(0, width - order.length)).fill('skip'));
   }
   // 이름/성별 뒤 열들은 템플릿 순서대로
-  const after: FieldKey[] = ['transfer', 'slow', 'care', 'avoid', 'note'];
   const lastKnown = Math.max(out.indexOf('gender'), nameIdx);
+  const after: FieldKey[] = width - lastKnown - 1 >= 7 ? ['transfer', 'slow', 'care', 'avoid', 'twins', 'together', 'note'] : ['transfer', 'slow', 'care', 'avoid', 'note'];
   let a = 0;
   for (let i = lastKnown + 1; i < width && a < after.length; i++) {
     if (out[i] === 'skip') take(i, after[a++]);
@@ -196,7 +204,10 @@ export function buildStudents(tables: ParsedTable[]): BuildResult {
       let care = parseFloat(careRaw.replace(/[^\d.]/g, ''));
       if (!isFinite(care)) care = 0;
       care = Math.max(0, Math.min(100, Math.round(care)));
-      const avoidRaw = at(row, 'avoid');
+      const rawOf = (k: FieldKey) => {
+        const v = at(row, k);
+        return v && !/^(없음|-|x|X)$/.test(v) ? v : undefined;
+      };
       students.push({
         id: uid(),
         oldClass: cls,
@@ -207,7 +218,11 @@ export function buildStudents(tables: ParsedTable[]): BuildResult {
         slow: parseBool(at(row, 'slow')),
         care,
         avoid: [],
-        avoidRaw: avoidRaw && !/^(없음|-|x|X)$/.test(avoidRaw) ? avoidRaw : undefined,
+        avoidRaw: rawOf('avoid'),
+        twins: [],
+        twinsRaw: rawOf('twins'),
+        together: [],
+        togetherRaw: rawOf('together'),
         note: at(row, 'note'),
       });
     });
@@ -251,38 +266,67 @@ export function matchToken(token: string, all: Student[]): Student[] {
   return all.filter((s) => s.name === t);
 }
 
-/** avoidRaw 에 적힌 학생을 실제 학생과 연결 (양방향). 연결 못 한 항목은 avoidRaw 에 남김 */
-export function resolveAvoid(students: Student[]): { students: Student[]; unresolved: number } {
-  const list = students.map((s) => ({ ...s, avoid: [...s.avoid] }));
+/** 한 학생 칸에 적힌 이름·반-번호를 실제 학생으로 찾음 (못 찾거나 여러 명이면 빈 배열/여러 명) */
+function findStudent(tok: string, me: Student, list: Student[]): Student[] {
+  let found = matchToken(tok, list).filter((x) => x.id !== me.id);
+  if (found.length === 0) {
+    // '1 김가람', '12번 김가람' 처럼 적은 경우 → 이름으로 다시 찾기
+    const nm = tok.replace(/^[\d\s\-.반번]+/, '').trim();
+    if (nm && nm !== tok) found = list.filter((x) => x.name === nm && x.id !== me.id);
+  }
+  if (found.length > 1) {
+    // 동명이인이면 같은 반 학생을 우선
+    const same = found.filter((x) => x.oldClass === me.oldClass);
+    if (same.length === 1) found = same;
+  }
+  return found;
+}
+
+/**
+ * 분리학생·쌍둥이·같은반배정 칸에 적힌 학생을 실제 학생과 연결 (양방향).
+ * 연결 못 한 항목은 ~Raw 에 남겨 명단 화면에서 고칠 수 있게 합니다.
+ * 쌍둥이 칸에 이름 대신 'O'만 적었다면, 'O'로 표시한 학생 중 성이 같은 2~3명을 서로 쌍둥이로 묶습니다.
+ */
+export function resolveRelations(students: Student[]): { students: Student[]; unresolved: number } {
+  const list = students.map((s) => ({ ...s, avoid: [...s.avoid], twins: [...s.twins], together: [...s.together] }));
   const byId = new Map(list.map((s) => [s.id, s]));
   let unresolved = 0;
-  for (const s of list) {
-    if (!s.avoidRaw) continue;
-    const remain: string[] = [];
-    for (const tok of splitTokens(s.avoidRaw)) {
-      let found = matchToken(tok, list).filter((x) => x.id !== s.id);
-      if (found.length === 0) {
-        // '1 김가람', '12번 김가람' 처럼 적은 경우 → 이름으로 다시 찾기
-        const nm = tok.replace(/^[\d\s\-.반번]+/, '').trim();
-        if (nm && nm !== tok) found = list.filter((x) => x.name === nm && x.id !== s.id);
-      }
-      if (found.length > 1) {
-        // 동명이인이면 같은 반 학생을 우선
-        const same = found.filter((x) => x.oldClass === s.oldClass);
-        if (same.length === 1) found = same;
-      }
-      if (found.length === 1) {
-        const o = byId.get(found[0].id)!;
-        if (!s.avoid.includes(o.id)) s.avoid.push(o.id);
-        if (!o.avoid.includes(s.id)) o.avoid.push(s.id);
-      } else {
-        remain.push(found.length > 1 ? `${tok}(동명이인)` : tok);
-      }
-    }
-    s.avoidRaw = remain.length ? remain.join(', ') : undefined;
-    unresolved += remain.length;
+  // 쌍둥이 'O' 표시 → 성이 같은 학생끼리 묶기
+  const isMark = (t: string) => parseBool(t) || /^(쌍둥이|쌍)$/.test(t);
+  const marked = list.filter((s) => s.twinsRaw && splitTokens(s.twinsRaw).every(isMark));
+  const bySurname = new Map<string, Student[]>();
+  for (const s of marked) {
+    const k = s.name.slice(0, 1);
+    bySurname.set(k, [...(bySurname.get(k) || []), s]);
   }
-  return { students: list, unresolved };
+  for (const g of bySurname.values()) {
+    if (g.length < 2 || g.length > 3) continue;
+    for (const s of g) {
+      s.twins.push(...g.filter((x) => x !== s && !s.twins.includes(x.id)).map((x) => x.id));
+      s.twinsRaw = undefined;
+    }
+  }
+  for (const s of list) {
+    for (const k of REL_KEYS) {
+      const rk = RAW_KEY[k];
+      const raw = s[rk];
+      if (!raw) continue;
+      const remain: string[] = [];
+      for (const tok of splitTokens(raw)) {
+        const found = findStudent(tok, s, list);
+        if (found.length === 1) {
+          const o = byId.get(found[0].id)!;
+          if (!s[k].includes(o.id)) s[k].push(o.id);
+          if (!o[k].includes(s.id)) o[k].push(s.id);
+        } else {
+          remain.push(found.length > 1 ? `${tok}(동명이인)` : tok);
+        }
+      }
+      s[rk] = remain.length ? remain.join(', ') : undefined;
+      unresolved += remain.length;
+    }
+  }
+  return { students: cleanRelations(list), unresolved };
 }
 
 export async function readWorkbook(file: File): Promise<{ name: string; rows: string[][] }[]> {

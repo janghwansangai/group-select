@@ -3,21 +3,23 @@ import { classArgb } from './colors';
 import { computeOverview, newClassMembers, newNumberMap, oldClassList, oldClassMembers, classOf } from './stats';
 import { downloadBlob, fileStamp, genderLabel } from './util';
 import { TEMPLATE_ORDER, FIELD_LABELS } from './importer';
+import { sameNameMap } from './relations';
 
 // ── 출력 열 정의 ───────────────────────────────────────────
 export interface Ctx {
   p: Project;
   newNo: Map<string, number>;
   byId: Map<string, Student>;
+  same: Map<string, Student[]>;
 }
 
 export function makeCtx(p: Project): Ctx {
-  return { p, newNo: newNumberMap(p), byId: new Map(p.students.map((s) => [s.id, s])) };
+  return { p, newNo: newNumberMap(p), byId: new Map(p.students.map((s) => [s.id, s])), same: sameNameMap(p.students) };
 }
 
 export const COLUMN_ORDER: Record<'new' | 'old', ColumnKey[]> = {
-  new: ['newNo', 'name', 'gender', 'oldClass', 'oldNo', 'transfer', 'slow', 'care', 'avoid', 'note'],
-  old: ['oldNo', 'name', 'gender', 'newClass', 'newNo', 'transfer', 'slow', 'care', 'avoid', 'note'],
+  new: ['newNo', 'name', 'gender', 'oldClass', 'oldNo', 'marks', 'transfer', 'slow', 'care', 'avoid', 'note'],
+  old: ['oldNo', 'name', 'gender', 'newClass', 'newNo', 'marks', 'transfer', 'slow', 'care', 'avoid', 'note'],
 };
 
 export function columnLabel(k: ColumnKey, listType: 'new' | 'old'): string {
@@ -32,13 +34,14 @@ export function columnLabel(k: ColumnKey, listType: 'new' | 'old'): string {
     slow: '학습부진',
     care: '지도요구',
     avoid: '분리 학생',
+    marks: '쌍둥이·동명이인',
     note: '기타',
   };
   return L[k];
 }
 
 export const COLUMN_WIDTH: Record<ColumnKey, number> = {
-  newNo: 6, name: 11, gender: 6, oldClass: 8, oldNo: 8, newClass: 8, transfer: 8, slow: 8, care: 8, avoid: 20, note: 26,
+  newNo: 6, name: 11, gender: 6, oldClass: 8, oldNo: 8, newClass: 8, marks: 16, transfer: 8, slow: 8, care: 8, avoid: 20, note: 26,
 };
 
 export function cellValue(k: ColumnKey, s: Student, ctx: Ctx): string {
@@ -70,10 +73,33 @@ export function cellValue(k: ColumnKey, s: Student, ctx: Ctx): string {
         .filter((x): x is Student => !!x)
         .map((o) => `${o.name}(${o.oldClass}-${o.number})`)
         .join(', ');
+    case 'marks':
+      return marksText(s, ctx);
     case 'note':
       return s.note;
   }
 }
+
+/** '쌍둥이 김두나(6-3)', '동명이인(6-2)' — 짝 학생이 간 반(배정 전이면 이전 반-번호) */
+export function marksText(s: Student, ctx: Ctx): string {
+  const K = ctx.p.meta.newClassCount;
+  const where = (o: Student) => {
+    const c = classOf(ctx.p.assignment, o.id, K);
+    return c ? `${ctx.p.meta.toGrade}-${c}` : `${o.oldClass}-${o.number}`;
+  };
+  const parts: string[] = [];
+  const twins = s.twins.map((id) => ctx.byId.get(id)).filter((x): x is Student => !!x);
+  if (twins.length) parts.push(`쌍둥이 ${twins.map((o) => `${o.name}(${where(o)})`).join(', ')}`);
+  const same = ctx.same.get(s.id);
+  if (same) parts.push(`동명이인(${same.map(where).join(', ')})`);
+  return parts.join(' · ');
+}
+
+const relList = (ids: string[], byId: Map<string, Student>) =>
+  ids
+    .map((id) => byId.get(id))
+    .filter((x): x is Student => !!x)
+    .map((o) => `${o.oldClass}-${o.number} ${o.name}`);
 
 export function activeColumns(p: Project): ColumnKey[] {
   const sel = new Set(p.output.columns);
@@ -109,11 +135,11 @@ export async function downloadTemplate(classCount = 15) {
   ws.columns = TEMPLATE_ORDER.map((k) => ({
     header: FIELD_LABELS[k],
     key: k,
-    width: k === 'note' ? 30 : k === 'avoid' ? 24 : k === 'name' ? 12 : 9,
+    width: k === 'note' ? 30 : k === 'avoid' ? 24 : k === 'twins' || k === 'together' ? 16 : k === 'name' ? 12 : 9,
   }));
-  ws.addRow({ oldClass: 1, number: 1, name: '김하늘', gender: '남', transfer: '', slow: 'O', care: 40, avoid: '1-3 이바다', note: '정서 지원 필요' });
-  ws.addRow({ oldClass: 1, number: 2, name: '박나래', gender: '여', transfer: '', slow: '', care: 0, avoid: '', note: '' });
-  ws.addRow({ oldClass: 1, number: 3, name: '이바다', gender: '남', transfer: 'O', slow: '', care: 75, avoid: '1-1 김하늘, 최구름(2반)', note: '' });
+  ws.addRow({ oldClass: 1, number: 1, name: '김하늘', gender: '남', transfer: '', slow: 'O', care: 40, avoid: '1-3 이바다', twins: '', together: '', note: '정서 지원 필요' });
+  ws.addRow({ oldClass: 1, number: 2, name: '박나래', gender: '여', transfer: '', slow: '', care: 0, avoid: '', twins: '2-4 박나리', together: '', note: '' });
+  ws.addRow({ oldClass: 1, number: 3, name: '이바다', gender: '남', transfer: 'O', slow: '', care: 75, avoid: '1-1 김하늘, 최구름(2반)', twins: '', together: '', note: '' });
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).eachCell((c) => {
     c.fill = HEAD_FILL;
@@ -139,6 +165,9 @@ export async function downloadTemplate(classCount = 15) {
     ['학습부진', '학습부진(기초학력 지원) 학생이면 O'],
     ['지도요구', '0 ~ 100점. 높을수록 지도가 어려운 학생. 비우면 0점'],
     ['분리학생', "같은 반이 되면 안 되는 학생. '반-번호' 또는 '반-번호 이름' 형식 추천 (예: 3-12, 3-12 김철수). 여러 명은 쉼표로 구분. 이름만 쓰면 동명이인이 없을 때만 연결됩니다."],
+    ['쌍둥이', "쌍둥이 형제의 '반-번호 이름' (예: 2-4 박나리). 형제 모두에게 O만 적어도 성이 같은 학생끼리 자동으로 묶습니다. 같은 반/다른 반은 프로그램의 '배정 설정'에서 정합니다."],
+    ['같은반배정', "반드시 같은 반에 배정할 학생의 '반-번호 이름'. 여러 명은 쉼표로 구분."],
+    ['동명이인', '따로 적지 않아도 됩니다. 이름이 같은 학생은 프로그램이 자동으로 찾아 표시하고, 원하면 서로 다른 반에 배정합니다.'],
     ['기타', '자유롭게 적는 메모'],
     ['', ''],
     ['팁', "반별로 시트를 나누어도 됩니다. 이 경우 '반' 열을 지우고 시트 이름을 '1반', '2반'처럼 지으세요."],
@@ -155,18 +184,18 @@ export async function exportRoster(p: Project) {
   const ExcelJS = await excel();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('명단');
-  ws.columns = TEMPLATE_ORDER.map((k) => ({ header: FIELD_LABELS[k], key: k, width: k === 'note' ? 30 : k === 'avoid' ? 28 : 10 }));
+  ws.columns = TEMPLATE_ORDER.map((k) => ({ header: FIELD_LABELS[k], key: k, width: k === 'note' ? 30 : k === 'avoid' ? 28 : k === 'twins' || k === 'together' ? 18 : 10 }));
   const byId = new Map(p.students.map((s) => [s.id, s]));
   const sorted = p.students.slice().sort((a, b) => a.oldClass - b.oldClass || a.number - b.number);
+  const withRaw = (list: string[], raw?: string) => (raw ? [...list, raw] : list).join(', ');
   for (const s of sorted) {
-    const avoid = s.avoid
-      .map((id) => byId.get(id))
-      .filter((x): x is Student => !!x)
-      .map((o) => `${o.oldClass}-${o.number} ${o.name}`);
-    if (s.avoidRaw) avoid.push(s.avoidRaw);
     ws.addRow({
       oldClass: s.oldClass, number: s.number, name: s.name, gender: genderLabel(s.gender).replace('-', ''),
-      transfer: s.transfer ? 'O' : '', slow: s.slow ? 'O' : '', care: s.care, avoid: avoid.join(', '), note: s.note,
+      transfer: s.transfer ? 'O' : '', slow: s.slow ? 'O' : '', care: s.care,
+      avoid: withRaw(relList(s.avoid, byId), s.avoidRaw),
+      twins: withRaw(relList(s.twins, byId), s.twinsRaw),
+      together: withRaw(relList(s.together, byId), s.togetherRaw),
+      note: s.note,
     });
   }
   ws.getRow(1).font = { bold: true };
@@ -189,7 +218,7 @@ export async function exportResultExcel(p: Project, classes: number[]) {
     const ws = wb.addWorksheet('요약');
     ws.addRow([title + ' — 반별 요약']).font = { bold: true, size: 13 };
     ws.addRow([]);
-    const head = ws.addRow(['반', '남', '여', '계', '전학예정', '학습부진', '지도요구 합', '지도요구 평균', `고지도(${p.settings.highThreshold}점+)`, '분리 위반']);
+    const head = ws.addRow(['반', '남', '여', '계', '전학예정', '학습부진', '지도요구 합', '지도요구 평균', `고지도(${p.settings.highThreshold}점+)`, '조건 위반']);
     head.eachCell((c) => {
       c.font = { bold: true };
       c.fill = HEAD_FILL;
@@ -234,7 +263,8 @@ export async function exportResultExcel(p: Project, classes: number[]) {
       r.eachCell({ includeEmpty: true }, (cell, ci) => {
         const k = cols[ci - 1];
         cell.border = BORDER;
-        cell.alignment = { horizontal: k === 'note' || k === 'avoid' ? 'left' : 'center', vertical: 'middle', wrapText: k === 'note' || k === 'avoid' };
+        const wide = k === 'note' || k === 'avoid' || k === 'marks';
+        cell.alignment = { horizontal: wide ? 'left' : 'center', vertical: 'middle', wrapText: wide };
         if (p.output.classColor && k === 'oldClass') {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: classArgb(s.oldClass, true) } };
         }
@@ -256,8 +286,8 @@ export async function exportResultExcel(p: Project, classes: number[]) {
 
   // 전체 시트
   const all = wb.addWorksheet('전체');
-  const allCols = ['진학 반', '새 번호', '이름', '성별', '이전 반', '이전 번호', '전학예정', '학습부진', '지도요구', '분리 학생', '기타'];
-  all.columns = allCols.map((h, i) => ({ header: h, width: [8, 8, 11, 6, 8, 9, 9, 9, 9, 24, 30][i] }));
+  const allCols = ['진학 반', '새 번호', '이름', '성별', '이전 반', '이전 번호', '전학예정', '학습부진', '지도요구', '분리 학생', '쌍둥이·동명이인', '같은 반 배정', '기타'];
+  all.columns = allCols.map((h, i) => ({ header: h, width: [8, 8, 11, 6, 8, 9, 9, 9, 9, 24, 22, 20, 30][i] }));
   all.getRow(1).eachCell((c) => {
     c.font = { bold: true };
     c.fill = HEAD_FILL;
@@ -272,10 +302,10 @@ export async function exportResultExcel(p: Project, classes: number[]) {
     const nc = classOf(p.assignment, s.id, m.newClassCount);
     all.addRow([
       nc ? `${m.toGrade}-${nc}` : '미배정', ctx.newNo.get(s.id) ?? '', s.name, genderLabel(s.gender), `${m.fromGrade}-${s.oldClass}`, s.number,
-      s.transfer ? 'O' : '', s.slow ? 'O' : '', s.care || '', cellValue('avoid', s, ctx), s.note,
+      s.transfer ? 'O' : '', s.slow ? 'O' : '', s.care || '', cellValue('avoid', s, ctx), marksText(s, ctx), relList(s.together, ctx.byId).join(', '), s.note,
     ]);
   }
-  all.autoFilter = { from: 'A1', to: 'K1' };
+  all.autoFilter = { from: 'A1', to: 'M1' };
   all.views = [{ state: 'frozen', ySplit: 1 }];
 
   const kind = lt === 'new' ? '진학반명단' : '이전반명단';

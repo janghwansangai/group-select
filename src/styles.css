@@ -21,6 +21,8 @@
   --red-50: #fdeded;
   --violet: #7656d6;
   --violet-50: #f1edfc;
+  --teal: #0f7f8c;
+  --teal-50: #e3f4f5;
   --male: #2f6fdb;
   --male-50: #e9f0fd;
   --female: #d23c7a;
@@ -343,6 +345,9 @@ table.grid td.center { text-align: center; }
 .tag-avoid { background: var(--red-50); color: var(--red); }
 .tag-violation { background: var(--red); color: #fff; }
 .tag-note { background: var(--surface-3); color: var(--text-2); }
+.tag-twin { background: var(--violet-50); color: var(--violet); border: 1px solid #d9cff6; }
+.tag-same { background: var(--teal-50); color: var(--teal); border: 1px solid #b9e2e5; }
+.tag-together { background: var(--green-50); color: #0c7a4d; }
 .tag-lock { background: var(--violet-50); color: var(--violet); }
 
 /* ───────────────── 모달 ───────────────── */
@@ -405,6 +410,31 @@ table.grid td.center { text-align: center; }
 .pick-row.on { background: var(--red-50); color: #8a2424; }
 .pick-row .num { color: var(--muted); font-size: 13px; width: 34px; }
 .pick-row .nm { font-weight: 650; }
+
+/* 관계 학생 지정 (분리 · 쌍둥이 · 같은 반 배정) */
+.rel-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.rel-tab {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 10px;
+  border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-2); font-weight: 650; font-size: 14px;
+}
+.rel-tab:hover { background: var(--surface-2); }
+.rel-tab .cnt { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--surface-3); font-size: 12px; display: inline-grid; place-items: center; }
+.rel-tab.on.k-avoid { border-color: var(--red); background: var(--red-50); color: #8a2424; }
+.rel-tab.on.k-twins { border-color: var(--violet); background: var(--violet-50); color: #4f35a8; }
+.rel-tab.on.k-together { border-color: var(--green); background: var(--green-50); color: #0b6b43; }
+.rel-tab.on .cnt { background: rgba(255, 255, 255, .8); }
+.rel-warn { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--amber); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+.rel-desc { margin: 2px 2px 12px; line-height: 1.5; }
+.picked.k-twins .pick-chip, .pick-results.k-twins .pick-row.on { background: var(--violet-50); color: #4f35a8; }
+.picked.k-together .pick-chip, .pick-results.k-together .pick-row.on { background: var(--green-50); color: #0b6b43; }
+.tag-rel-avoid { background: var(--red-50); color: var(--red); }
+.tag-rel-twins { background: var(--violet-50); color: var(--violet); }
+.tag-rel-together { background: var(--green-50); color: #0c7a4d; }
+.avoid-chip.k-twins { background: var(--violet-50); color: #4f35a8; }
+.avoid-chip.k-together { background: var(--green-50); color: #0b6b43; }
+.avoid-chip .chip-ico { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 2px; }
+.name-cell { display: flex; align-items: center; gap: 4px; }
+.name-cell .cell-input { min-width: 0; flex: 1; }
 
 /* ───────────────── 2. 설정 ───────────────── */
 .settings-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
@@ -471,6 +501,7 @@ table.grid td.center { text-align: center; }
 .viol-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .viol-item { border: 1px solid #f1b9b9; background: #fff; color: #8a1f1f; border-radius: 7px; padding: 3px 9px; font-size: 13px; font-weight: 600; }
 .viol-item:hover { background: var(--red-50); }
+.viol-kind { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 5px; background: var(--red-50); color: var(--red); font-size: 11.5px; font-weight: 700; }
 
 .dual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
 @media (max-width: 1000px) { .dual { grid-template-columns: 1fr; } }
@@ -560,6 +591,7 @@ table.grid td.center { text-align: center; }
 .bh-viol { color: #fff; background: var(--red); border-radius: 4px; padding: 0 5px; font-weight: 700; }
 .bhead .origin-mini { min-width: 0; max-width: none; margin-top: 3px; height: 6px; }
 .conflict-note { font-size: 11.5px; font-weight: 700; color: var(--red); }
+.conflict-note.mate { color: #0c7a4d; }
 .bbody { padding: 6px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-height: 120px; }
 .bcard {
   --cc: #999; display: flex; flex-direction: column; gap: 2px; padding: 4px 5px 4px 6px; border-radius: 7px; background: #fff; border: 1px solid var(--border);
@@ -585,6 +617,14 @@ table.grid td.center { text-align: center; }
 .d-avoid { background: transparent; border: 1.8px solid var(--red); }
 .d-viol { background: var(--red); border-radius: 2px !important; transform: rotate(45deg); }
 .d-note { background: #b8c0cf; border-radius: 2px !important; }
+.d-together { background: transparent; border: 1.8px solid var(--green); border-radius: 2px !important; }
+.bmark { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; font-size: 9.5px; font-weight: 800; flex-shrink: 0; line-height: 1; color: #fff; }
+.bmark.twin { background: var(--violet); }
+.bmark.same { background: var(--teal); }
+.dot-legend .bmark { vertical-align: -3px; margin-right: 2px; }
+/* 카드에서는 이름을 가리지 않게 오른쪽 위 모서리에 붙임 */
+.bcard .bmarks { position: absolute; top: -6px; right: -5px; display: flex; gap: 2px; z-index: 1; pointer-events: none; }
+.bcard .bmark { box-shadow: 0 0 0 1.5px #fff; }
 .d-lock { color: var(--violet); }
 .dot-legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
 .dot-legend > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -594,11 +634,14 @@ table.grid td.center { text-align: center; }
 .bcard.selected { border-color: var(--primary); background: var(--primary-50); }
 .bcard.viol { background: #fff3f3; border-color: #f3b4b4; }
 .bcard.partner { border: 2px solid var(--red); animation: pulse 1s ease-in-out infinite; }
+.bcard.mate { border: 2px solid var(--green); }
 @keyframes pulse { 50% { box-shadow: inset 3px 0 0 var(--cc), 0 0 0 4px rgba(217, 54, 54, .18); } }
 .swap-badge { position: absolute; right: -6px; top: -8px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 800; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(47, 91, 211, .4); }
 .bcol.col-over { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); background: var(--primary-50); }
 .bcol.col-conflict { border-color: #f3b4b4; background: #fff6f6; }
 .bcol.col-conflict .bhead { background: #fff1f1; }
+.bcol.col-mate { border-color: #a9dcc3; background: #f3fbf7; }
+.bcol.col-mate .bhead { background: #ebf8f1; }
 .bcol.unassigned { background: var(--amber-50); border-color: #f0d58f; }
 .bcol.unassigned .bhead { background: var(--amber-50); }
 
@@ -646,7 +689,7 @@ table.grid td.center { text-align: center; }
 .ptable th { background: #edf1f7; font-weight: 700; font-size: 9.5pt; padding: 1.5mm 1.5mm; border: 0.3mm solid #8d96a5; white-space: nowrap; }
 .ptable td { padding: 1.35mm 1.5mm; border: 0.3mm solid #a6aebb; text-align: center; font-size: 10pt; height: 6.8mm; }
 .ptable td.c-name { font-weight: 700; letter-spacing: 0.02em; }
-.ptable td.c-note, .ptable td.c-avoid { text-align: left; font-size: 8.5pt; }
+.ptable td.c-note, .ptable td.c-avoid, .ptable td.c-marks { text-align: left; font-size: 8.5pt; }
 .ptable td.c-newNo, .ptable td.c-oldNo { width: 11mm; }
 .ptable td.g-M { color: #1f56c2; }
 .ptable td.g-F { color: #c22a6a; }

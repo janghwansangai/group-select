@@ -48,7 +48,7 @@ export async function performAssignment(opts: { newSeed?: boolean; skipConfirm?:
       remainingViolations: res.remainingViolations,
     });
     if (res.remainingViolations) {
-      toast(`배정했지만 분리 조건 ${res.remainingViolations}건을 지키지 못했습니다. 결과 화면에서 확인하세요.`, 'warn');
+      toast(`배정했지만 꼭 지킬 조건 ${res.remainingViolations}건을 지키지 못했습니다. 결과 화면에서 확인하세요.`, 'warn');
     } else {
       toast(`${cur.students.length - res.excluded.length}명을 ${cur.meta.newClassCount}개 반에 배정했습니다.`, 'ok');
     }

@@ -1,9 +1,10 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useState } from 'react';
 import type { Student } from '../types';
 import { useStore, toast } from '../store';
-import { Button, Icon, NumberInput, OldClassChip, PageHeader, askConfirm } from '../components/ui';
+import { Button, Icon, NumberInput, OldClassChip, PageHeader, askConfirm, whoLabel } from '../components/ui';
 import { ImportDialog } from '../components/ImportDialog';
-import { AvoidEditor } from '../components/AvoidEditor';
+import { RelationEditor } from '../components/RelationEditor';
+import { RAW_KEY, REL_KEYS, sameNameMap, type RelKey } from '../lib/relations';
 import { sampleStudents } from '../lib/defaults';
 import { downloadTemplate, exportRoster } from '../lib/exporter';
 import { oldClassList } from '../lib/stats';
@@ -11,7 +12,8 @@ import { careColor } from '../lib/colors';
 import { koCompare, uid } from '../lib/util';
 import { snapshot } from '../persist';
 
-type Filter = 'transfer' | 'slow' | 'care' | 'avoid' | 'issue';
+type Filter = 'transfer' | 'slow' | 'care' | 'avoid' | 'twins' | 'same' | 'together' | 'issue';
+const hasRaw = (s: Student) => REL_KEYS.some((k) => !!s[RAW_KEY[k]]);
 
 export function RosterPage() {
   const project = useStore((s) => s.project);
@@ -21,10 +23,12 @@ export function RosterPage() {
   const [cls, setCls] = useState<number | 0>(0);
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<Filter[]>([]);
-  const [avoidFor, setAvoidFor] = useState<string | null>(null);
+  const [relFor, setRelFor] = useState<{ id: string; kind: RelKey } | null>(null);
+  const openRel = useMemo(() => (id: string, kind: RelKey) => setRelFor({ id, kind }), []);
 
   const classes = useMemo(() => oldClassList(project), [project]);
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const same = useMemo(() => sameNameMap(students), [students]);
   const issues = useMemo(() => {
     const dup = new Set<string>();
     const seen = new Map<string, string>();
@@ -36,8 +40,8 @@ export function RosterPage() {
       } else seen.set(k, s.id);
     }
     const ids = new Set<string>();
-    for (const s of students) if (!s.gender || s.avoidRaw || !s.name.trim() || dup.has(s.id)) ids.add(s.id);
-    return { ids, noGender: students.filter((s) => !s.gender).length, unresolved: students.filter((s) => s.avoidRaw).length, dup: dup.size };
+    for (const s of students) if (!s.gender || hasRaw(s) || !s.name.trim() || dup.has(s.id)) ids.add(s.id);
+    return { ids, noGender: students.filter((s) => !s.gender).length, unresolved: students.filter(hasRaw).length, dup: dup.size };
   }, [students]);
 
   const visible = useMemo(() => {
@@ -47,11 +51,25 @@ export function RosterPage() {
       .filter((s) => !t || s.name.includes(t) || `${s.oldClass}-${s.number}` === t)
       .filter((s) =>
         filters.every((f) =>
-          f === 'transfer' ? s.transfer : f === 'slow' ? s.slow : f === 'care' ? s.care > 0 : f === 'avoid' ? s.avoid.length > 0 || !!s.avoidRaw : issues.ids.has(s.id),
+          f === 'transfer'
+            ? s.transfer
+            : f === 'slow'
+              ? s.slow
+              : f === 'care'
+                ? s.care > 0
+                : f === 'avoid'
+                  ? s.avoid.length > 0 || !!s.avoidRaw
+                  : f === 'twins'
+                    ? s.twins.length > 0 || !!s.twinsRaw
+                    : f === 'together'
+                      ? s.together.length > 0 || !!s.togetherRaw
+                      : f === 'same'
+                        ? same.has(s.id)
+                        : issues.ids.has(s.id),
         ),
       )
       .sort((a, b) => a.oldClass - b.oldClass || a.number - b.number || koCompare(a.name, b.name));
-  }, [students, cls, q, filters, issues]);
+  }, [students, cls, q, filters, issues, same]);
 
   const counts = useMemo(() => {
     const m = new Map<number, number>();
@@ -64,7 +82,7 @@ export function RosterPage() {
   const addStudent = () => {
     const c = cls || classes[classes.length - 1] || 1;
     const num = Math.max(0, ...students.filter((s) => s.oldClass === c).map((s) => s.number)) + 1;
-    useStore.getState().addStudent({ id: uid(), oldClass: c, number: num, name: '', gender: '', transfer: false, slow: false, care: 0, avoid: [], note: '' });
+    useStore.getState().addStudent({ id: uid(), oldClass: c, number: num, name: '', gender: '', transfer: false, slow: false, care: 0, avoid: [], twins: [], together: [], note: '' });
     setTimeout(() => {
       const el = document.querySelector<HTMLInputElement>('.roster-table tbody tr:last-child .name-input');
       el?.focus();
@@ -166,7 +184,7 @@ export function RosterPage() {
             <Icon name="info" size={16} />
             <span>
               처음이라면 <button className="link-btn" onClick={() => downloadTemplate(meta.oldClassCount)}>입력 양식</button>을 내려받아 채우면 가장 편해요.
-              특기사항 열: <b>전학예정</b>(O) · <b>학습부진</b>(O) · <b>지도요구</b>(0~100점, 높을수록 지도 어려움) · <b>분리학생</b>(예: 3-12) · <b>기타</b>(자유 메모)
+              특기사항 열: <b>전학예정</b>(O) · <b>학습부진</b>(O) · <b>지도요구</b>(0~100점, 높을수록 지도 어려움) · <b>분리학생</b>(예: 3-12) · <b>쌍둥이</b>(형제의 반-번호 또는 O) · <b>같은반배정</b> · <b>기타</b>(자유 메모)
             </span>
           </div>
         </div>
@@ -195,7 +213,12 @@ export function RosterPage() {
                 ['slow', '학습부진'],
                 ['care', '지도요구 있음'],
                 ['avoid', '분리학생 있음'],
-              ] as [Filter, string][]).map(([k, label]) => (
+                ['twins', '쌍둥이'],
+                ['same', '동명이인'],
+                ['together', '같은 반 배정'],
+              ] as [Filter, string][])
+                .filter(([k]) => (k === 'same' ? same.size > 0 : k === 'twins' ? students.some((s) => s.twins.length || s.twinsRaw) : k === 'together' ? students.some((s) => s.together.length || s.togetherRaw) : true))
+                .map(([k, label]) => (
                 <button key={k} className={`fchip ${filters.includes(k) ? 'on' : ''}`} onClick={() => toggleFilter(k)}>
                   {label}
                 </button>
@@ -218,7 +241,7 @@ export function RosterPage() {
               <span>
                 확인이 필요한 학생이 있어요:
                 {issues.noGender > 0 && <> 성별 미입력 <b>{issues.noGender}명</b></>}
-                {issues.unresolved > 0 && <> · 분리학생 미연결 <b>{issues.unresolved}명</b></>}
+                {issues.unresolved > 0 && <> · 관계 학생 미연결 <b>{issues.unresolved}명</b></>}
                 {issues.dup > 0 && <> · 번호 중복 <b>{issues.dup}명</b></>}
               </span>
               <button className="link-btn" onClick={() => setFilters(['issue'])}>모아 보기</button>
@@ -236,14 +259,22 @@ export function RosterPage() {
                   <th style={{ width: 70 }}>전학예정</th>
                   <th style={{ width: 70 }}>학습부진</th>
                   <th style={{ width: 130 }}>지도요구 <span className="th-hint">0~100</span></th>
-                  <th style={{ minWidth: 180 }}>분리 학생 <span className="th-hint">같은 반 불가</span></th>
+                  <th style={{ minWidth: 200 }}>관계 학생 <span className="th-hint">분리·쌍둥이·같은 반</span></th>
                   <th style={{ minWidth: 180 }}>기타</th>
                   <th style={{ width: 40 }} />
                 </tr>
               </thead>
               <tbody>
                 {visible.map((s) => (
-                  <RosterRow key={s.id} s={s} byId={byId} issue={issues.ids.has(s.id)} onAvoid={setAvoidFor} onDelete={removeStudent} />
+                  <RosterRow
+                    key={s.id}
+                    s={s}
+                    byId={byId}
+                    sameTip={same.has(s.id) ? same.get(s.id)!.map(whoLabel).join(', ') : ''}
+                    issue={issues.ids.has(s.id)}
+                    onRel={openRel}
+                    onDelete={removeStudent}
+                  />
                 ))}
               </tbody>
             </table>
@@ -253,7 +284,7 @@ export function RosterPage() {
       )}
 
       {importTab && <ImportDialog initialTab={importTab} onClose={() => setImportTab(null)} />}
-      {avoidFor && <AvoidEditor studentId={avoidFor} onClose={() => setAvoidFor(null)} />}
+      {relFor && <RelationEditor studentId={relFor.id} initial={relFor.kind} onClose={() => setRelFor(null)} />}
     </div>
   );
 }
@@ -273,7 +304,28 @@ function TextCell({ value, onCommit, className, placeholder }: { value: string; 
   );
 }
 
-const RosterRow = memo(function RosterRow({ s, byId, issue, onAvoid, onDelete }: { s: Student; byId: Map<string, Student>; issue: boolean; onAvoid: (id: string) => void; onDelete: (s: Student) => void }) {
+const REL_CHIP: Record<RelKey, { icon: string; tip: string }> = {
+  avoid: { icon: 'ban', tip: '같은 반 불가' },
+  twins: { icon: 'twins', tip: '쌍둥이' },
+  together: { icon: 'link', tip: '같은 반 배정' },
+};
+
+const RosterRow = memo(function RosterRow({
+  s,
+  byId,
+  sameTip,
+  issue,
+  onRel,
+  onDelete,
+}: {
+  s: Student;
+  byId: Map<string, Student>;
+  sameTip: string;
+  issue: boolean;
+  onRel: (id: string, kind: RelKey) => void;
+  onDelete: (s: Student) => void;
+}) {
+  const relCount = s.avoid.length + s.twins.length + s.together.length;
   const update = (patch: Partial<Student>) => useStore.getState().updateStudent(s.id, patch);
   return (
     <tr className={issue ? 'row-issue' : ''}>
@@ -284,7 +336,10 @@ const RosterRow = memo(function RosterRow({ s, byId, issue, onAvoid, onDelete }:
         <NumCell value={s.number} min={0} max={99} onCommit={(v) => update({ number: v })} />
       </td>
       <td>
-        <TextCell className="name-input" value={s.name} placeholder="이름" onCommit={(v) => update({ name: v })} />
+        <div className="name-cell">
+          <TextCell className="name-input" value={s.name} placeholder="이름" onCommit={(v) => update({ name: v })} />
+          {sameTip && <span className="tag tag-same" title={`동명이인: ${sameTip}`}>동명</span>}
+        </div>
       </td>
       <td>
         <div className={`gender-toggle ${!s.gender ? 'missing' : ''}`}>
@@ -311,18 +366,31 @@ const RosterRow = memo(function RosterRow({ s, byId, issue, onAvoid, onDelete }:
         </div>
       </td>
       <td>
-        <button className="avoid-cell" onClick={() => onAvoid(s.id)} title="클릭해서 분리 학생 지정">
-          {s.avoid.map((id) => {
-            const o = byId.get(id);
-            return o ? (
-              <span key={id} className="avoid-chip">
-                <OldClassChip cls={o.oldClass} compact />
-                {o.name}
-              </span>
-            ) : null;
-          })}
-          {s.avoidRaw && <span className="avoid-chip raw" title="학생과 연결되지 않음 — 클릭해서 지정">⚠ {s.avoidRaw}</span>}
-          {!s.avoid.length && !s.avoidRaw && <span className="add-hint"><Icon name="plus" size={13} /> 지정</span>}
+        <button
+          className="avoid-cell"
+          onClick={() => onRel(s.id, s.avoid.length || s.avoidRaw || (!s.twins.length && !s.twinsRaw && !s.together.length && !s.togetherRaw) ? 'avoid' : s.twins.length || s.twinsRaw ? 'twins' : 'together')}
+          title="클릭해서 분리·쌍둥이·같은 반 배정 학생 지정"
+        >
+          {REL_KEYS.map((k) => (
+            <Fragment key={k}>
+              {s[k].map((id) => {
+                const o = byId.get(id);
+                return o ? (
+                  <span key={id} className={`avoid-chip k-${k}`} title={`${REL_CHIP[k].tip}: ${whoLabel(o)}`}>
+                    <span className="chip-ico"><Icon name={REL_CHIP[k].icon} size={12} strokeWidth={2.4} /></span>
+                    <OldClassChip cls={o.oldClass} compact />
+                    {o.name}
+                  </span>
+                ) : null;
+              })}
+              {s[RAW_KEY[k]] && (
+                <span className="avoid-chip raw" title={`${REL_CHIP[k].tip} — 학생과 연결되지 않음. 클릭해서 지정`}>
+                  ⚠ {REL_CHIP[k].tip}: {s[RAW_KEY[k]]}
+                </span>
+              )}
+            </Fragment>
+          ))}
+          {!relCount && !hasRaw(s) && <span className="add-hint"><Icon name="plus" size={13} /> 지정</span>}
         </button>
       </td>
       <td>
@@ -335,7 +403,13 @@ const RosterRow = memo(function RosterRow({ s, byId, issue, onAvoid, onDelete }:
       </td>
     </tr>
   );
-}, (a, b) => a.s === b.s && a.issue === b.issue && a.onAvoid === b.onAvoid && a.onDelete === b.onDelete && a.s.avoid.every((id) => a.byId.get(id) === b.byId.get(id)));
+}, (a, b) =>
+  a.s === b.s &&
+  a.issue === b.issue &&
+  a.sameTip === b.sameTip &&
+  a.onRel === b.onRel &&
+  a.onDelete === b.onDelete &&
+  REL_KEYS.every((k) => a.s[k].every((id) => a.byId.get(id) === b.byId.get(id))));
 
 function NumCell({ value, onCommit, min, max, chip }: { value: number; onCommit: (v: number) => void; min: number; max: number; chip?: boolean }) {
   const [v, setV] = useState(String(value));

@@ -1,5 +1,6 @@
 import type { AssignSettings, Assignment, ColumnKey, Level, Meta, OutputSettings, Project, RunInfo, Student } from '../types';
 import { mulberry32, uid } from './util';
+import { cleanRelations } from './relations';
 
 export const DEFAULT_SETTINGS: AssignSettings = {
   method: 'cycle',
@@ -10,6 +11,9 @@ export const DEFAULT_SETTINGS: AssignSettings = {
   highThreshold: 50,
   mix: 2,
   avoid: true,
+  together: true,
+  twinMode: 'apart',
+  sameNameApart: true,
   keepLocks: true,
   transferMode: 'spread',
   strength: 'normal',
@@ -56,7 +60,7 @@ const MAX_STUDENTS = 3000;
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const RESERVED = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
 const validId = (id: string) => SAFE_ID.test(id) && !RESERVED.has(id);
-const COLUMN_KEYS: ColumnKey[] = ['newNo', 'name', 'gender', 'oldClass', 'oldNo', 'newClass', 'transfer', 'slow', 'care', 'avoid', 'note'];
+const COLUMN_KEYS: ColumnKey[] = ['newNo', 'name', 'gender', 'oldClass', 'oldNo', 'newClass', 'transfer', 'slow', 'care', 'avoid', 'marks', 'note'];
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const int = (v: unknown, min: number, max: number, def: number) => {
@@ -67,6 +71,8 @@ const int = (v: unknown, min: number, max: number, def: number) => {
 const str = (v: unknown, max: number, def = '') => (v == null ? def : String(v).slice(0, max));
 const oneOf = <T,>(v: unknown, list: readonly T[], def: T): T => (list.includes(v as T) ? (v as T) : def);
 const level = (v: unknown, def: Level): Level => oneOf(v, [0, 1, 2, 3] as const, def);
+const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+const idList = (v: unknown): string[] => (Array.isArray(v) ? v.slice(0, 200).map((x) => String(x).slice(0, 64)) : []);
 
 /** 저장된 파일(이전 버전 포함)을 현재 구조에 맞게 보정 */
 export function normalizeProject(raw: unknown): Project {
@@ -88,7 +94,7 @@ export function normalizeProject(raw: unknown): Project {
   // 학생: id는 안전한 형식·중복 없이
   const seen = new Set<string>();
   const remap = new Map<string, string>(); // 원래 id → 새 id (형식이 잘못된 경우)
-  const students: Student[] = [];
+  let students: Student[] = [];
   for (const r of raw.students) {
     if (!isObj(r)) continue;
     const origId = String(r.id ?? '');
@@ -107,21 +113,19 @@ export function normalizeProject(raw: unknown): Project {
       transfer: r.transfer === true,
       slow: r.slow === true,
       care: int(r.care, 0, 100, 0),
-      avoid: Array.isArray(r.avoid) ? r.avoid.map((x) => String(x)) : [],
+      avoid: idList(r.avoid),
       avoidRaw: r.avoidRaw ? str(r.avoidRaw, 300) : undefined,
+      twins: idList(r.twins),
+      twinsRaw: r.twinsRaw ? str(r.twinsRaw, 300) : undefined,
+      together: idList(r.together),
+      togetherRaw: r.togetherRaw ? str(r.togetherRaw, 300) : undefined,
       note: str(r.note, 1000),
     });
   }
-  // 분리 학생: 있는 학생만, 자기 자신 제외, 중복 제거, 서로 연결
+  // 분리·쌍둥이·같은 반 배정: 바뀐 id를 따라가고, 있는 학생만·서로 연결 (cleanRelations)
+  for (const s of students) for (const k of ['avoid', 'twins', 'together'] as const) s[k] = s[k].map((x) => remap.get(x) ?? x);
+  students = cleanRelations(students);
   const ids = new Set(students.map((s) => s.id));
-  const byId = new Map(students.map((s) => [s.id, s]));
-  for (const s of students) {
-    s.avoid = [...new Set(s.avoid.map((x) => remap.get(x) ?? x))].filter((x) => x !== s.id && ids.has(x));
-  }
-  for (const s of students) for (const o of s.avoid) {
-    const other = byId.get(o)!;
-    if (!other.avoid.includes(s.id)) other.avoid.push(s.id);
-  }
 
   // 배정 결과·잠금: 있는 학생, 1~새 반 수 범위만
   let assignment: Assignment | null = null;
@@ -149,8 +153,11 @@ export function normalizeProject(raw: unknown): Project {
     high: level(st.high, D.high),
     highThreshold: int(st.highThreshold, 1, 100, D.highThreshold),
     mix: level(st.mix, D.mix),
-    avoid: typeof st.avoid === 'boolean' ? st.avoid : D.avoid,
-    keepLocks: typeof st.keepLocks === 'boolean' ? st.keepLocks : D.keepLocks,
+    avoid: bool(st.avoid, D.avoid),
+    together: bool(st.together, D.together),
+    twinMode: oneOf(st.twinMode, ['apart', 'together', 'free'] as const, D.twinMode),
+    sameNameApart: bool(st.sameNameApart, D.sameNameApart),
+    keepLocks: bool(st.keepLocks, D.keepLocks),
     transferMode: oneOf(st.transferMode, ['spread', 'exclude', 'normal'] as const, D.transferMode),
     strength: oneOf(st.strength, ['none', 'fast', 'normal', 'thorough'] as const, D.strength),
     seed: int(st.seed, 1, 2147483646, D.seed),
@@ -223,6 +230,8 @@ export function sampleStudents(classCount = 15, perClass = 22, seed = 7): Studen
         slow: rnd() < 0.09,
         care,
         avoid: [],
+        twins: [],
+        together: [],
         note: care >= 50 && rnd() < 0.7 ? pick(NOTES) : rnd() < 0.05 ? pick(NOTES) : '',
       });
     }
@@ -236,6 +245,22 @@ export function sampleStudents(classCount = 15, perClass = 22, seed = 7): Studen
     if (!b || a.id === b.id || a.avoid.includes(b.id)) continue;
     a.avoid.push(b.id);
     b.avoid.push(a.id);
+  }
+  // 쌍둥이 몇 쌍 (성이 같고 이전 반이 다름) · 동명이인 몇 명
+  const surname = (s: Student) => s.name.slice(0, 1);
+  for (let k = 0; k < Math.max(1, Math.round(list.length / 110)); k++) {
+    const a = pick(list);
+    const pool = list.filter((s) => s.oldClass !== a.oldClass && !s.twins.length && s.id !== a.id);
+    const b = pick(pool);
+    if (!b || a.twins.length || a.avoid.includes(b.id)) continue;
+    b.name = surname(a) + b.name.slice(1);
+    a.twins.push(b.id);
+    b.twins.push(a.id);
+  }
+  for (let k = 0; k < Math.max(1, Math.round(list.length / 160)); k++) {
+    const a = pick(list);
+    const b = pick(list.filter((s) => s.oldClass !== a.oldClass && s.gender === a.gender && !s.twins.length && !a.twins.includes(s.id)));
+    if (b) b.name = a.name;
   }
   return list;
 }

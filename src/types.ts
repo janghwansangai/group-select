@@ -11,6 +11,10 @@ export interface Student {
   care: number; // 지도요구 수치 0~100
   avoid: string[]; // 같은 반 배정 불가 학생 id
   avoidRaw?: string; // 아직 학생과 연결되지 않은 분리 학생 입력값
+  twins: string[]; // 쌍둥이(세쌍둥이) 형제 id
+  twinsRaw?: string;
+  together: string[]; // 반드시 같은 반에 배정할 학생 id
+  togetherRaw?: string;
   note: string; // 기타 내용
 }
 
@@ -29,6 +33,8 @@ export type Level = 0 | 1 | 2 | 3;
 export type BaseMethod = 'cycle' | 'snake' | 'random';
 export type TransferMode = 'spread' | 'exclude' | 'normal';
 export type Strength = 'none' | 'fast' | 'normal' | 'thorough';
+/** 쌍둥이: 다른 반으로 · 같은 반으로 · 상관없음 */
+export type TwinMode = 'apart' | 'together' | 'free';
 
 export interface AssignSettings {
   method: BaseMethod;
@@ -39,6 +45,9 @@ export interface AssignSettings {
   highThreshold: number;
   mix: Level;
   avoid: boolean;
+  together: boolean; // 같은 반 배정 학생 함께 두기
+  twinMode: TwinMode;
+  sameNameApart: boolean; // 동명이인은 다른 반으로
   keepLocks: boolean;
   transferMode: TransferMode;
   strength: Strength;
@@ -57,6 +66,7 @@ export type ColumnKey =
   | 'slow'
   | 'care'
   | 'avoid'
+  | 'marks'
   | 'note';
 
 export interface OutputSettings {

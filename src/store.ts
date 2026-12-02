@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Assignment, AssignSettings, Meta, OutputSettings, Project, RunInfo, Student } from './types';
 import { newProject } from './lib/defaults';
+import { cleanRelations, REL_KEYS, type RelKey } from './lib/relations';
 
 export type Page = 'roster' | 'settings' | 'result' | 'board' | 'output' | 'storage';
 
@@ -16,7 +17,8 @@ interface State {
   updateStudent: (id: string, patch: Partial<Student>) => void;
   addStudent: (s: Student) => void;
   removeStudents: (ids: string[]) => void;
-  setAvoid: (id: string, ids: string[]) => void;
+  /** 한 학생의 분리·쌍둥이·같은 반 배정 학생을 정함 (상대 학생에게도 자동 반영) */
+  setRelations: (id: string, rel: Record<RelKey, string[]>) => void;
   updateSettings: (s: Partial<AssignSettings>) => void;
   updateOutput: (o: Partial<OutputSettings>) => void;
   applyAssignment: (a: Assignment, info: RunInfo) => void;
@@ -54,9 +56,7 @@ export const useStore = create<State>((set, get) => {
     removeStudents: (ids) =>
       set((st) => {
         const del = new Set(ids);
-        const students = st.project.students
-          .filter((s) => !del.has(s.id))
-          .map((s) => (s.avoid.some((a) => del.has(a)) ? { ...s, avoid: s.avoid.filter((a) => !del.has(a)) } : s));
+        const students = cleanRelations(st.project.students.filter((s) => !del.has(s.id)));
         const assignment = st.project.assignment ? { ...st.project.assignment } : null;
         const locks = { ...st.project.locks };
         for (const id of ids) {
@@ -65,17 +65,29 @@ export const useStore = create<State>((set, get) => {
         }
         return { project: touch({ ...st.project, students, assignment, locks }) };
       }),
-    setAvoid: (id, ids) =>
+    setRelations: (id, rel) =>
       set((st) => {
-        const want = new Set(ids.filter((x) => x !== id));
-        const students = st.project.students.map((s) => {
-          if (s.id === id) return { ...s, avoid: [...want] };
-          const has = s.avoid.includes(id);
-          if (want.has(s.id) && !has) return { ...s, avoid: [...s.avoid, id] };
-          if (!want.has(s.id) && has) return { ...s, avoid: s.avoid.filter((a) => a !== id) };
-          return s;
-        });
-        return { project: touch({ ...st.project, students }) };
+        let students = st.project.students;
+        // 쌍둥이 묶음에서 뺀 학생은 묶음 전체에서 빠짐 (세쌍둥이 중 한 명을 뺄 때)
+        const me = students.find((s) => s.id === id);
+        const removed = new Set((me?.twins ?? []).filter((x) => !rel.twins.includes(x)));
+        if (removed.size) {
+          const group = new Set([id, ...rel.twins]);
+          students = students.map((s) =>
+            removed.has(s.id) ? { ...s, twins: s.twins.filter((x) => !group.has(x)) } : group.has(s.id) ? { ...s, twins: s.twins.filter((x) => !removed.has(x)) } : s,
+          );
+        }
+        for (const k of REL_KEYS) {
+          const want = new Set(rel[k].filter((x) => x !== id));
+          students = students.map((s) => {
+            if (s.id === id) return { ...s, [k]: [...want] };
+            const has = s[k].includes(id);
+            if (want.has(s.id) && !has) return { ...s, [k]: [...s[k], id] };
+            if (!want.has(s.id) && has) return { ...s, [k]: s[k].filter((a) => a !== id) };
+            return s;
+          });
+        }
+        return { project: touch({ ...st.project, students: cleanRelations(students) }) };
       }),
     updateSettings: (s) => set((st) => ({ project: touch({ ...st.project, settings: { ...st.project.settings, ...s } }) })),
     updateOutput: (o) => set((st) => ({ project: touch({ ...st.project, output: { ...st.project.output, ...o } }) })),

@@ -18,7 +18,7 @@ export function BalanceSummary({ p, ov }: { p: Project; ov: Overview }) {
     { label: '학습부진', value: `${slow.min}~${slow.max}명`, ok: slow.diff <= 1, hint: '' },
     { label: `고지도(${p.settings.highThreshold}점↑)`, value: `${high.min}~${high.max}명`, ok: high.diff <= 1, hint: '' },
     { label: '지도요구 합', value: `${care.min}~${care.max}`, ok: care.diff <= 60, hint: '반별 지도요구 수치 합계 범위' },
-    { label: '분리 위반', value: `${ov.violationPairs.length}건`, ok: ov.violationPairs.length === 0, hint: '같은 반이면 안 되는 학생이 같은 반인 경우' },
+    { label: '조건 위반', value: `${ov.violations.length}건`, ok: ov.violations.length === 0, hint: '분리·쌍둥이·동명이인·같은 반 배정 조건을 지키지 못한 경우' },
   ];
   return (
     <div className="balance-summary">
@@ -62,7 +62,7 @@ export function StatsTable({ p, ov, onPick, active }: { p: Project; ov: Overview
             <th>지도 평균</th>
             <th title={`지도요구 ${p.settings.highThreshold}점 이상`}>고지도</th>
             <th title="같은 이전 반 출신 최대 인원">같은 반 출신 최대</th>
-            <th>분리 위반</th>
+            <th title="분리·쌍둥이·동명이인·같은 반 배정 조건을 지키지 못한 건수">조건 위반</th>
           </tr>
         </thead>
         <tbody>

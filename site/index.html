@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>반편성 도우미 — 클릭 몇 번으로 끝내는 반편성</title>
+  <meta name="description" content="명단만 넣으면 성별·학습부진·지도요구·분리 학생·쌍둥이·동명이인까지 챙긴 새 반을 자동으로 만들어 주는 무료 반편성 프로그램. 윈도우·맥·설치 없는 HTML판." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="반편성 도우미 — 클릭 몇 번으로 끝내는 반편성" />
+  <meta property="og:description" content="성별·학습부진·지도요구·분리 학생·쌍둥이·동명이인까지. 무료, 인터넷 없이, 학생 정보는 내 컴퓨터에만." />
+  <meta property="og:image" content="https://group-select-guide.pages.dev/img/og.jpg" />
+  <meta property="og:url" content="https://group-select-guide.pages.dev/" />
+  <meta name="theme-color" content="#2f5bd3" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#top" aria-label="반편성 도우미 처음으로">
+        <img src="favicon.svg" width="32" height="32" alt="" />
+        <span>반편성 도우미</span>
+      </a>
+      <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="#features">기능</a>
+        <a href="#how">사용 방법</a>
+        <a href="#algorithm">배정 원리</a>
+        <a href="#faq">자주 묻는 질문</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#download">무료 내려받기</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ── 첫 화면 ── -->
+    <section class="hero" id="top">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <p class="eyebrow">선생님을 위한 무료 반편성 프로그램</p>
+          <h1>반편성,<br />이제 <em>클릭 몇 번</em>으로</h1>
+          <p class="lead">
+            명단만 넣으면 <b>성별 · 학습부진 · 지도요구 · 분리 학생 · 쌍둥이</b>까지 고르게 맞춘 새 반을 자동으로 만들어 드려요.
+            손으로 다듬고 바로 인쇄까지 한 번에.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" id="primary-dl" href="#download">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
+              <span id="primary-dl-label">무료 내려받기</span>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#how">사용 방법 보기</a>
+          </div>
+          <ul class="hero-points">
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>완전 무료</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>인터넷 없이 동작</li>
+            <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>학생 정보는 내 컴퓨터에만</li>
+          </ul>
+        </div>
+        <figure class="hero-shot">
+          <div class="frame">
+            <div class="frame-bar"><i></i><i></i><i></i><span>반편성 도우미</span></div>
+            <img src="img/result.webp" width="2880" height="1800" alt="결과 확인·편집 화면: 왼쪽 이전 반 명단, 오른쪽 진학 반 명단과 반별 균형 요약" fetchpriority="high" />
+          </div>
+          <figcaption class="float-card">
+            <b>반별 인원 23~24명</b>
+            <span>남·여 차이 최대 1명 · 분리 위반 0건</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ── 숫자로 보는 특징 ── -->
+    <section class="stats" aria-label="주요 특징">
+      <div class="wrap stats-in">
+        <div><b>1초</b><span>330명 배정에 걸리는 시간</span></div>
+        <div><b>±1명</b><span>반별 인원·남녀 수 차이</span></div>
+        <div><b>0건</b><span>같은 반 불가 학생 위반</span></div>
+        <div><b>3가지</b><span>윈도우 · 맥 · 설치 없는 HTML</span></div>
+      </div>
+    </section>
+
+    <!-- ── 기능 ── -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">기능</p>
+          <h2>반편성에 필요한 모든 것</h2>
+          <p>명단 정리부터 배정, 손질, 인쇄, 보관까지 한 프로그램에서 끝납니다.</p>
+        </div>
+        <div class="features">
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /></svg></span>
+            <h3>엑셀 그대로 붙여넣기</h3>
+            <p>엑셀·나이스 표를 복사해 붙여넣거나 파일을 올리면 열 이름을 알아서 알아봐요. 반별 시트로 나뉜 파일도 됩니다.</p>
+          </article>
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg></span>
+            <h3>균형 자동 배정</h3>
+            <p>성별, 학습부진, 지도요구 합계, 지도가 어려운 학생, 이전 반 쏠림까지 기준별로 ‘끄기·낮음·보통·높음’을 골라요.</p>
+          </article>
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><line x1="5.6" y1="5.6" x2="18.4" y2="18.4" /></svg></span>
+            <h3>분리 · 쌍둥이 · 동명이인</h3>
+            <p>같은 반 불가 학생은 반드시 다른 반으로, 같은 반 배정 학생은 반드시 함께. 쌍둥이는 같은 반·다른 반 중에서 고르고, 이름이 같은 학생은 자동으로 찾아 표시하고 나눠요.</p>
+          </article>
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /><path d="M15 3v18" /></svg></span>
+            <h3>끌어다 놓는 편집 보드</h3>
+            <p>모든 반을 한 화면에 펼쳐 놓고 학생 카드를 끌어다 맞바꿔요. 되돌리기(Ctrl+Z)도 됩니다.</p>
+          </article>
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg></span>
+            <h3>인쇄 · PDF · 엑셀</h3>
+            <p>진학 반 명단(이전 반 표시)과 이전 반 명단(진학 반 표시)을 원하는 항목만 골라 바로 내보내요.</p>
+          </article>
+          <article class="feature">
+            <span class="f-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg></span>
+            <h3>자동 저장 · 백업 · 암호화</h3>
+            <p>작업은 자동 저장되고 큰 작업 전마다 백업돼요. 비밀번호를 켜면 저장되는 명단이 모두 암호화됩니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 사용 방법 ── -->
+    <section class="section alt" id="how">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">사용 방법</p>
+          <h2>여섯 단계면 끝</h2>
+          <p>화면 위쪽 단계를 따라가기만 하면 됩니다. 처음이라면 <b>예시 데이터로 체험하기</b>로 둘러보세요.</p>
+        </div>
+
+        <div class="steps">
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">1</span>
+              <h3>명단 입력</h3>
+              <p>학년도·반 수를 정하고 명단을 넣어요. 성별, 전학예정, 학습부진, <b>지도요구(0~100점)</b>, 같은 반 불가 학생, 쌍둥이, 같은 반 배정 학생, 기타 메모를 함께 적을 수 있어요.</p>
+              <ul>
+                <li>엑셀 불러오기 · 복사·붙여넣기 · 직접 입력</li>
+                <li>분리·쌍둥이 학생은 <code>3-12</code>처럼 반-번호로 적으면 정확</li>
+                <li>동명이인은 자동으로 찾아 <b>동명</b> 표시</li>
+                <li><b>입력 양식</b> 버튼으로 빈 양식 받기</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/roster.webp" width="2880" height="1800" loading="lazy" alt="명단 입력 화면" /></figure>
+          </article>
+
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">2</span>
+              <h3>배정 설정</h3>
+              <p>기본 배정 방식(순환·S자·무작위)과 균형 기준의 중요도를 고른 뒤 <b>반 배정 실행</b>. 결과 요약이 바로 나오고, ‘다른 결과 보기’로 다른 조합도 만들 수 있어요.</p>
+              <ul>
+                <li>대부분은 기본값 그대로 실행해도 충분</li>
+                <li>중요한 기준만 ‘높음’으로</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/settings.webp" width="2880" height="1800" loading="lazy" alt="배정 설정 화면" /></figure>
+          </article>
+
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">3</span>
+              <h3>결과 확인 · 편집</h3>
+              <p>왼쪽은 이전 반(어느 반으로 가는지), 오른쪽은 진학 반(어느 반에서 왔는지 색으로)입니다. 학생을 눌러 <b>맞바꾸기 · 반 이동 · 잠그기</b>.</p>
+              <ul>
+                <li>성별이 다르거나 분리 조건에 걸리면 미리 알려 줌</li>
+                <li>잠근 학생은 다시 배정해도 그 반에 유지</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/result.webp" width="2880" height="1800" loading="lazy" alt="결과 확인·편집 화면" /></figure>
+          </article>
+
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">4</span>
+              <h3>편집 보드</h3>
+              <p>모든 반을 한눈에 보며 카드를 <b>다른 학생 위에 놓으면 교체</b>, 반의 빈 곳에 놓으면 이동. 카드의 색과 숫자는 이전 반, 작은 점은 학습부진·지도요구 등을 뜻해요.</p>
+              <ul>
+                <li>이전 반 · 학습부진 · 고지도 학생 강조 보기</li>
+                <li>반마다 남녀 수·부진·지도 합이 위에 표시</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/board.webp" width="2880" height="1800" loading="lazy" alt="편집 보드 화면" /></figure>
+          </article>
+
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">5</span>
+              <h3>출력</h3>
+              <p>명단 종류, 출력할 반, 표시 항목, 번호 매기는 방법을 고르면 오른쪽에 A4 미리보기가 바로 나와요. <b>인쇄 · PDF 저장 · 엑셀 저장</b> 중에서 고르세요.</p>
+              <ul>
+                <li>첫 장에 반별 편성 요약표</li>
+                <li>남녀 나란히 배치 · 남→여 번호</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/output.webp" width="2880" height="1800" loading="lazy" alt="출력 화면과 A4 미리보기" /></figure>
+          </article>
+
+          <article class="step">
+            <div class="step-copy">
+              <span class="step-no">6</span>
+              <h3>저장 · 보안</h3>
+              <p>작업 파일로 저장해 다른 컴퓨터에서 이어 하고, 자동 백업에서 언제든 되돌릴 수 있어요. 비밀번호 잠금을 켜면 저장 데이터가 암호화되고, 자리를 비우면 자동으로 잠깁니다.</p>
+              <ul>
+                <li>비밀번호를 잊으면 복구할 수 없으니 꼭 따로 적어 두세요</li>
+              </ul>
+            </div>
+            <figure class="shot"><img src="img/storage.webp" width="2880" height="1800" loading="lazy" alt="저장·보안 화면" /></figure>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 배정 원리 ── -->
+    <section class="section" id="algorithm">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">배정 원리</p>
+          <h2>어떻게 나누나요?</h2>
+          <p>세 단계로 반을 나눠요. 그래서 결과를 설명하기 쉽고, 다시 실행해도 납득할 수 있는 반이 나옵니다.</p>
+        </div>
+        <ol class="algo">
+          <li>
+            <span class="algo-no">1</span>
+            <h3>기본 배정</h3>
+            <p>남·여로 나누고 이전 반 1반부터 번호순으로 줄 세운 뒤 새 반에 한 명씩 돌아가며 넣어요. 새 반의 <b>인원·남녀 수 차이는 최대 1명</b>, 같은 반 친구들은 여러 반으로 흩어집니다.</p>
+          </li>
+          <li>
+            <span class="algo-no">2</span>
+            <h3>균형 맞추기</h3>
+            <p><b>같은 성별 학생끼리만</b> 수천~수십만 번 맞바꿔 보며 학습부진·지도요구 합계·고지도 학생·이전 반 쏠림을 고르게 맞춰요. 인원과 남녀 수는 그대로 유지됩니다.</p>
+          </li>
+          <li>
+            <span class="algo-no">3</span>
+            <h3>꼭 지킬 조건</h3>
+            <p>같은 반 불가 학생은 반드시 다른 반으로, 같은 반 배정 학생은 반드시 함께. 쌍둥이는 다른 반·같은 반·상관없음 중에서 고르고(학생별로 따로 정할 수도 있어요), 동명이인은 다른 반으로. 잠근 학생은 그 반에 그대로 둡니다.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ── 내려받기 ── -->
+    <section class="section alt" id="download">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">내려받기 <span class="ver" id="ver"></span></p>
+          <h2>쓰는 컴퓨터에 맞게 고르세요</h2>
+          <p>세 가지 모두 기능은 같아요. 설치판은 바탕화면 아이콘으로 열리고 새 버전을 알아서 챙겨 줍니다.</p>
+        </div>
+        <div class="downloads">
+          <article class="dl" data-os="win">
+            <div class="dl-head">
+              <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10.5 4.5v7H3zM11.5 4.4 21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z" fill="currentColor" stroke="none" /></svg>
+              <div><h3>윈도우</h3><p>Windows 10 · 11 (64비트)</p></div>
+            </div>
+            <ul>
+              <li>설치형 · 바탕화면 아이콘</li>
+              <li><b>새 버전 자동 설치</b></li>
+              <li>관리자 권한 없이 설치</li>
+            </ul>
+            <a class="btn btn-primary" href="https://github.com/janghwansangai/group-select/releases/latest/download/GroupSelect-Setup.exe">윈도우용 받기 <small data-size="GroupSelect-Setup.exe"></small></a>
+            <details class="howto">
+              <summary>처음 설치할 때</summary>
+              <ol>
+                <li>받은 <code>GroupSelect-Setup.exe</code>를 실행해요.</li>
+                <li>‘Windows의 PC 보호’ 창이 뜨면 <b>추가 정보</b> → <b>실행</b>을 누르세요.</li>
+                <li>설치가 끝나면 바탕화면의 <b>반편성 도우미</b>를 열어요.</li>
+              </ol>
+              <p class="note">코드 서명 인증서가 없는 무료 프로그램이라 나오는 안내예요.</p>
+            </details>
+          </article>
+
+          <article class="dl" data-os="mac">
+            <div class="dl-head">
+              <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.4.9-1.3 1.3-2.7 1.3-2.7s-2.4-1-2.4-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z" fill="currentColor" stroke="none" /></svg>
+              <div><h3>맥</h3><p>인텔 · 애플 실리콘 모두</p></div>
+            </div>
+            <ul>
+              <li>설치형 · 응용 프로그램 폴더</li>
+              <li>새 버전이 나오면 안내</li>
+              <li>macOS 12 이상</li>
+            </ul>
+            <a class="btn btn-primary" href="https://github.com/janghwansangai/group-select/releases/latest/download/GroupSelect-mac.dmg">맥용 받기 <small data-size="GroupSelect-mac.dmg"></small></a>
+            <details class="howto">
+              <summary>처음 열 때</summary>
+              <ol>
+                <li><code>GroupSelect-mac.dmg</code>를 열고 아이콘을 <b>응용 프로그램</b> 폴더로 끌어다 놓아요.</li>
+                <li>처음 열 때 ‘확인할 수 없음’ 창이 뜨면 <b>완료</b>를 눌러요.</li>
+                <li><b>시스템 설정 → 개인정보 보호 및 보안</b> 아래쪽의 <b>그래도 열기</b>를 누르고 암호를 입력하세요. 한 번만 하면 됩니다.</li>
+              </ol>
+              <p class="note">애플 개발자 서명이 없는 무료 프로그램이라 나오는 안내예요.</p>
+            </details>
+          </article>
+
+          <article class="dl" data-os="html">
+            <div class="dl-head">
+              <svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><path d="m10 13-2 2 2 2M14 13l2 2-2 2" /></svg>
+              <div><h3>설치 없이 (HTML)</h3><p>크롬 · 엣지 · 웨일</p></div>
+            </div>
+            <ul>
+              <li>파일 하나, 더블클릭으로 실행</li>
+              <li>설치가 막힌 학교 컴퓨터에 알맞음</li>
+              <li>USB에 담아 가지고 다니기</li>
+            </ul>
+            <a class="btn btn-secondary" href="https://github.com/janghwansangai/group-select/releases/latest/download/group-select.html">HTML 파일 받기 <small data-size="group-select.html"></small></a>
+            <details class="howto">
+              <summary>사용하는 법</summary>
+              <ol>
+                <li>받은 파일을 바탕화면 등에 두고 더블클릭해요.</li>
+                <li>크롬·엣지·웨일로 열리면 바로 사용하면 됩니다.</li>
+              </ol>
+              <p class="note">작업 내용은 그 컴퓨터의 브라우저에 자동 저장돼요. 다른 컴퓨터로 옮길 땐 ‘작업 파일 저장’을 쓰세요.</p>
+            </details>
+          </article>
+        </div>
+        <p class="dl-foot">
+          지난 버전과 바뀐 점은 <a href="https://github.com/janghwansangai/group-select/releases" target="_blank" rel="noopener">GitHub 릴리스</a>에서 볼 수 있어요.
+        </p>
+      </div>
+    </section>
+
+    <!-- ── 개인정보 ── -->
+    <section class="section" id="privacy">
+      <div class="wrap privacy">
+        <div class="privacy-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+        </div>
+        <div>
+          <h2>학생 정보는 내 컴퓨터 밖으로 나가지 않아요</h2>
+          <p>
+            명단과 배정 결과는 쓰는 컴퓨터 안에만 저장되고 어떤 서버로도 보내지 않습니다. 회원 가입도 없어요.
+            비밀번호 잠금을 켜면 저장 데이터와 작업 파일이 <b>AES-256</b>으로 암호화됩니다.
+          </p>
+          <p class="muted">
+            인터넷은 두 가지에만 씁니다. 직접 보내는 <b>오류 신고</b>(적은 내용과, 선택한 경우 브라우저 정보·최근 오류 메시지)와
+            <b>새 버전 확인</b>(최신 버전 번호만 조회)입니다.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 자주 묻는 질문 ── -->
+    <section class="section alt" id="faq">
+      <div class="wrap narrow">
+        <div class="sec-head">
+          <p class="eyebrow">자주 묻는 질문</p>
+          <h2>궁금한 점</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>정말 무료인가요?</summary>
+            <p>네. 광고도, 회원 가입도 없는 무료 프로그램입니다.</p>
+          </details>
+          <details>
+            <summary>몇 명까지 처리할 수 있나요?</summary>
+            <p>한 학년 수백 명은 1초 안에 배정해요. 40개 반, 1,200명 규모로 시험해도 1초가 걸리지 않았어요.</p>
+          </details>
+          <details>
+            <summary>설치판과 HTML판은 무엇이 다른가요?</summary>
+            <p>기능은 같아요. 설치판은 바탕화면 아이콘으로 열리고 새 버전을 챙겨 주며, HTML판은 설치 없이 브라우저에서 열립니다. 둘은 저장 공간이 따로라서 옮겨 쓰려면 ‘작업 파일 저장 → 열기’를 사용하세요.</p>
+          </details>
+          <details>
+            <summary>분리 위반이 남으면 어떻게 하나요?</summary>
+            <p>한 학생에게 분리 학생이 아주 많으면 모두 지키기 어려울 수 있어요. 조정 강도를 ‘꼼꼼하게’로 바꾸거나 ‘다른 결과 보기’를 눌러 보고, 그래도 남으면 결과 화면에서 직접 맞바꾸세요. 맞바꿀 때 ‘조건 해결’ 표시가 붙은 학생을 고르면 됩니다.</p>
+          </details>
+          <details>
+            <summary>쌍둥이를 어떤 집은 같은 반, 어떤 집은 다른 반으로 하고 싶어요.</summary>
+            <p>‘배정 설정 → 쌍둥이 배정’은 다른 반으로 두고, 같은 반을 원하는 쌍둥이만 명단의 ‘관계 학생 → 같은 반 배정’에 지정하세요. 학생별로 지정한 것이 우선합니다. 세쌍둥이도 됩니다.</p>
+          </details>
+          <details>
+            <summary>이름이 같은 학생은 어떻게 되나요?</summary>
+            <p>프로그램이 자동으로 찾아 <b>동명</b> 표시를 붙이고, ‘동명이인 다른 반으로’가 켜져 있으면 서로 다른 반에 넣어요. 출력할 때 ‘쌍둥이·동명이인’ 항목을 켜면 명단에도 표시됩니다.</p>
+          </details>
+          <details>
+            <summary>배정을 다시 하면 손으로 고친 것이 사라지나요?</summary>
+            <p>새로 배정되므로, 꼭 유지할 학생은 ‘잠그기’ 하세요. 실행 직전 상태는 자동 백업되어 ‘저장·보안’에서 되돌릴 수 있어요.</p>
+          </details>
+          <details>
+            <summary>설치할 때 경고가 떠요. 괜찮은가요?</summary>
+            <p>유료 코드 서명 인증서가 없는 무료 프로그램이라 윈도우·맥이 보여 주는 일반적인 안내예요. 위 ‘내려받기’의 설치 안내를 따라 주세요. 소스 코드는 <a href="https://github.com/janghwansangai/group-select" target="_blank" rel="noopener">GitHub</a>에 공개되어 있습니다.</p>
+          </details>
+          <details>
+            <summary>오류를 찾았거나 바라는 기능이 있어요.</summary>
+            <p>프로그램 오른쪽 위 <b>도움말 → 오류 신고</b>로 알려 주시거나, 아래 ‘오류·개선 신고’를 눌러 주세요. 신고 내용에 학생 이름 등 개인정보는 적지 마세요.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-in">
+      <div class="footer-brand">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        <div>
+          <b>반편성 도우미</b>
+          <span>만든 이 · 다있쌤 로디</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="바깥 링크">
+        <a href="https://hwansang.kr/tools" target="_blank" rel="noopener">다른 유틸리티 받기 · hwansang.kr/tools</a>
+        <a id="report-link" href="https://script.google.com/macros/s/AKfycbxsRD7vRlEP9oKlvlDDPww8cYaDadTTIp1KrqYWSVU5qE5_gUh3bNUskBhHDlXH6FskvA/exec?app=group-select&amp;v=1.1.0&amp;where=%EC%86%8C%EA%B0%9C%20%EC%82%AC%EC%9D%B4%ED%8A%B8" target="_blank" rel="noopener">오류·개선 신고</a>
+        <a href="https://github.com/janghwansangai/group-select" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

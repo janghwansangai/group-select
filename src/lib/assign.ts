@@ -1,8 +1,9 @@
 import type { Assignment, Project, Student } from '../types';
 import { mulberry32, shuffle } from './util';
+import { activeRules } from './relations';
 
 export const LEVEL_WEIGHT = [0, 1, 3, 10];
-const AVOID_WEIGHT = 1000;
+const HARD_WEIGHT = 1000; // 꼭 지킬 조건(분리·쌍둥이·동명이인·같은 반 배정) 한 건의 무게
 const STAY_WEIGHT = 0.02; // 기본 배정에서 불필요하게 바꾸지 않도록 하는 아주 작은 가중치
 const CARE_SCALE = 50; // 지도요구 합계 50점 차이 ≈ 부진학생 1명 차이
 
@@ -139,15 +140,26 @@ function optimize(
   const oldSize = new Array(C).fill(0);
   oldV.forEach((o) => oldSize[o]++);
   const cap = oldSize.map((sz) => Math.ceil(sz / K));
-  const adj: number[][] = pool.map((s) => s.avoid.map((id) => idx.get(id)).filter((x): x is number => x !== undefined));
+  // 꼭 지킬 조건: adj = 다른 반이어야 할 학생, tog = 같은 반이어야 할 학생
+  const adj: number[][] = pool.map(() => []);
+  const tog: number[][] = pool.map(() => []);
+  for (const r of activeRules(p)) {
+    const a = idx.get(r.a.id);
+    const b = idx.get(r.b.id);
+    if (a === undefined || b === undefined) continue; // 배정에서 빠진 학생
+    const list = r.apart ? adj : tog;
+    list[a].push(b);
+    list[b].push(a);
+  }
+  const hasRules = adj.some((x) => x.length) || tog.some((x) => x.length);
 
-  // '조정 안 함'이어도 분리 학생 조건(필수)은 최소한의 교환으로 지킴
-  const onlyAvoid = S.strength === 'none';
-  const wSlow = onlyAvoid ? 0 : LEVEL_WEIGHT[S.slow];
-  const wCare = onlyAvoid ? 0 : LEVEL_WEIGHT[S.care];
-  const wHigh = onlyAvoid ? 0 : LEVEL_WEIGHT[S.high];
-  const wMix = onlyAvoid ? 0 : LEVEL_WEIGHT[S.mix];
-  const wAvoid = S.avoid ? AVOID_WEIGHT : 0;
+  // '조정 안 함'이어도 꼭 지킬 조건은 최소한의 교환으로 지킴
+  const onlyRules = S.strength === 'none';
+  const wSlow = onlyRules ? 0 : LEVEL_WEIGHT[S.slow];
+  const wCare = onlyRules ? 0 : LEVEL_WEIGHT[S.care];
+  const wHigh = onlyRules ? 0 : LEVEL_WEIGHT[S.high];
+  const wMix = onlyRules ? 0 : LEVEL_WEIGHT[S.mix];
+  const wAvoid = hasRules ? HARD_WEIGHT : 0;
 
   const sumSlow = new Float64Array(K);
   const sumCare = new Float64Array(K);
@@ -172,6 +184,17 @@ function optimize(
     for (const x of adj[i]) if (x !== skip && cls[x] === k) c++;
     return c;
   };
+  // i 가 반 k 에 있을 때 떨어져 있는 '같은 반' 짝 수 (j 는 반 kj 로 옮긴다고 가정)
+  const apartFrom = (i: number, k: number, j: number, kj: number) => {
+    let c = 0;
+    for (const x of tog[i]) if ((x === j ? kj : cls[x]) !== k) c++;
+    return c;
+  };
+  const brokenCount = () => {
+    let v = 0;
+    for (let i = 0; i < n; i++) v += conflictsIn(i, cls[i], -1) + apartFrom(i, cls[i], -1, 0);
+    return v / 2;
+  };
 
   const totalCost = () => {
     let c = 0;
@@ -179,9 +202,7 @@ function optimize(
       c += wSlow * sq(sumSlow[k] - muSlow) + wCare * sq(sumCare[k] - muCare) + wHigh * sq(sumHigh[k] - muHigh);
       for (let o = 0; o < C; o++) c += wMix * over(oldCnt[k * C + o], o);
     }
-    let v = 0;
-    for (let i = 0; i < n; i++) v += conflictsIn(i, cls[i], -1);
-    c += wAvoid * (v / 2);
+    c += wAvoid * brokenCount();
     for (let i = 0; i < n; i++) if (cls[i] !== baseCls[i]) c += STAY_WEIGHT;
     return c;
   };
@@ -213,6 +234,11 @@ function optimize(
     if (wAvoid && (adj[i].length || adj[j].length)) {
       const pre = conflictsIn(i, A, -1) + conflictsIn(j, B, -1);
       const post = conflictsIn(i, B, j) + conflictsIn(j, A, i);
+      d += wAvoid * (post - pre);
+    }
+    if (wAvoid && (tog[i].length || tog[j].length)) {
+      const pre = apartFrom(i, A, -1, 0) + apartFrom(j, B, -1, 0);
+      const post = apartFrom(i, B, j, A) + apartFrom(j, A, i, B);
       d += wAvoid * (post - pre);
     }
     d += STAY_WEIGHT * ((B !== baseCls[i] ? 1 : 0) - (A !== baseCls[i] ? 1 : 0) + (A !== baseCls[j] ? 1 : 0) - (B !== baseCls[j] ? 1 : 0));
@@ -287,9 +313,7 @@ function optimize(
     }
   }
 
-  let v = 0;
-  for (let i = 0; i < n; i++) v += conflictsIn(i, cls[i], -1);
   const assignment: Assignment = {};
   pool.forEach((s, i) => (assignment[s.id] = cls[i] + 1));
-  return { assignment, cost: totalCost(), remainingViolations: S.avoid ? v / 2 : 0 };
+  return { assignment, cost: totalCost(), remainingViolations: brokenCount() };
 }

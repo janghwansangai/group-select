@@ -6,9 +6,10 @@ import { BalanceSummary } from '../components/StatsTable';
 import { classOf, computeOverview, newNumberMap, oldClassList, sortForNumbering } from '../lib/stats';
 import { careColor, classColor, classTextColor } from '../lib/colors';
 import { koCompare, range } from '../lib/util';
+import { activeRules, rulesByStudent, sameNameMap } from '../lib/relations';
 
 type SortMode = 'number' | 'origin' | 'gender';
-type Mark = 'slow' | 'high' | 'transfer' | 'avoid' | 'note';
+type Mark = 'slow' | 'high' | 'transfer' | 'avoid' | 'twins' | 'same' | 'note';
 
 export function BoardPage() {
   const project = useStore((s) => s.project);
@@ -32,19 +33,31 @@ export function BoardPage() {
   const [sel, setSel] = useState<string | null>(null);
 
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const same = useMemo(() => sameNameMap(students), [students]);
+  const links = useMemo(() => rulesByStudent(activeRules(project)), [project]);
   const dragged = dragId ? byId.get(dragId) ?? null : null;
   const selected = sel ? byId.get(sel) ?? null : null;
 
-  // 끌고 있는 학생과 분리해야 하는 학생이 있는 반
-  const conflictCols = useMemo(() => {
-    const set = new Set<number>();
-    if (!dragged) return set;
-    for (const id of dragged.avoid) {
-      const c = classOf(assignment, id, K);
-      if (c) set.add(c);
+  // 끌고 있는 학생과 다른 반이어야 할 학생이 있는 반(빨강) · 같은 반이어야 할 학생이 있는 반(초록)
+  const { conflictCols, mateCols, apartIds, mateIds } = useMemo(() => {
+    const conflictCols = new Map<number, string>();
+    const mateCols = new Set<number>();
+    const apartIds = new Set<string>();
+    const mateIds = new Set<string>();
+    if (dragged) {
+      for (const l of links.get(dragged.id) ?? []) {
+        const c = classOf(assignment, l.other.id, K);
+        if (l.apart) {
+          apartIds.add(l.other.id);
+          if (c && !conflictCols.has(c)) conflictCols.set(c, l.kind === 'avoid' ? '분리 학생 있음' : l.kind === 'twin' ? '쌍둥이 있음' : '동명이인 있음');
+        } else {
+          mateIds.add(l.other.id);
+          if (c) mateCols.add(c);
+        }
+      }
     }
-    return set;
-  }, [dragged, assignment, K]);
+    return { conflictCols, mateCols, apartIds, mateIds };
+  }, [dragged, links, assignment, K]);
 
   const columns = useMemo(() => {
     const cols: { cls: number; list: Student[] }[] = range(K).map((c) => ({ cls: c, list: [] }));
@@ -95,7 +108,19 @@ export function BoardPage() {
   const isMarked = (s: Student) => {
     if (hiOld != null && s.oldClass !== hiOld) return false;
     return marks.every((m) =>
-      m === 'slow' ? s.slow : m === 'high' ? s.care > 0 && s.care >= project.settings.highThreshold : m === 'transfer' ? s.transfer : m === 'avoid' ? s.avoid.length > 0 : !!s.note,
+      m === 'slow'
+        ? s.slow
+        : m === 'high'
+          ? s.care > 0 && s.care >= project.settings.highThreshold
+          : m === 'transfer'
+            ? s.transfer
+            : m === 'avoid'
+              ? s.avoid.length > 0
+              : m === 'twins'
+                ? s.twins.length > 0
+                : m === 'same'
+                  ? same.has(s.id)
+                  : !!s.note,
     );
   };
   const dimming = hiOld != null || marks.length > 0;
@@ -132,11 +157,14 @@ export function BoardPage() {
     const isDrag = dragId === s.id;
     const isOver = overCard === s.id && dragged && dragged.id !== s.id && classOf(assignment, dragged.id, K) !== classOf(assignment, s.id, K);
     const viol = ov.conflictsOf.get(s.id);
-    const partner = dragged?.avoid.includes(s.id);
+    const partner = apartIds.has(s.id);
+    const mate = mateIds.has(s.id);
+    const twinNames = s.twins.map((id) => byId.get(id)?.name).filter(Boolean).join(', ');
+    const sameOf = same.get(s.id);
     return (
       <div
         key={s.id}
-        className={`bcard ${isDrag ? 'dragging' : ''} ${isOver ? 'drop-target' : ''} ${dimming && !isMarked(s) ? 'dim' : ''} ${sel === s.id ? 'selected' : ''} ${viol ? 'viol' : ''} ${partner ? 'partner' : ''}`}
+        className={`bcard ${isDrag ? 'dragging' : ''} ${isOver ? 'drop-target' : ''} ${dimming && !isMarked(s) ? 'dim' : ''} ${sel === s.id ? 'selected' : ''} ${viol ? 'viol' : ''} ${partner ? 'partner' : ''} ${mate ? 'mate' : ''}`}
         style={{ ['--cc' as string]: classColor(s.oldClass) }}
         draggable
         onDragStart={(ev) => {
@@ -157,11 +185,17 @@ export function BoardPage() {
           dropOnCard(s);
         }}
         onClick={() => setSel(sel === s.id ? null : s.id)}
-        title={`${s.name} (${s.gender === 'M' ? '남' : s.gender === 'F' ? '여' : '성별 없음'}) · 이전 ${meta.fromGrade}-${s.oldClass}반 ${s.number}번${s.slow ? ' · 학습부진' : ''}${s.care ? ` · 지도요구 ${s.care}점` : ''}${s.transfer ? ' · 전학예정' : ''}${s.note ? `\n메모: ${s.note}` : ''}`}
+        title={`${s.name} (${s.gender === 'M' ? '남' : s.gender === 'F' ? '여' : '성별 없음'}) · 이전 ${meta.fromGrade}-${s.oldClass}반 ${s.number}번${s.slow ? ' · 학습부진' : ''}${s.care ? ` · 지도요구 ${s.care}점` : ''}${s.transfer ? ' · 전학예정' : ''}${twinNames ? `\n쌍둥이: ${twinNames}` : ''}${sameOf ? `\n동명이인: ${sameOf.map((o) => `${o.oldClass}-${o.number}`).join(', ')}` : ''}${s.together.length ? `\n같은 반 배정: ${s.together.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')}` : ''}${s.note ? `\n메모: ${s.note}` : ''}`}
       >
         <div className="bline">
           <span className="borigin" style={{ background: classColor(s.oldClass), color: classTextColor(s.oldClass) }}>{s.oldClass}</span>
           <span className={`bname g-${s.gender || 'U'}`}>{s.name}</span>
+          {(s.twins.length > 0 || sameOf) && (
+            <span className="bmarks">
+              {s.twins.length > 0 && <span className="bmark twin">쌍</span>}
+              {sameOf && <span className="bmark same">동</span>}
+            </span>
+          )}
           <span className="bdots">
             {project.locks[s.id] && <Icon name="lock" size={10} strokeWidth={3} className="d-lock" />}
             {viol && <i className="d-viol" />}
@@ -169,6 +203,7 @@ export function BoardPage() {
             {s.care > 0 && <i className="d-care" style={{ background: careColor(s.care) }} />}
             {s.transfer && <i className="d-transfer" />}
             {s.avoid.length > 0 && !viol && <i className="d-avoid" />}
+            {s.together.length > 0 && !viol && <i className="d-together" />}
             {s.note && <i className="d-note" />}
           </span>
         </div>
@@ -223,8 +258,12 @@ export function BoardPage() {
               ['high', `고지도 ${project.settings.highThreshold}+`],
               ['transfer', '전학예정'],
               ['avoid', '분리학생'],
+              ['twins', '쌍둥이'],
+              ['same', '동명이인'],
               ['note', '메모 있음'],
-            ] as [Mark, string][]).map(([k, label]) => (
+            ] as [Mark, string][])
+              .filter(([k]) => (k === 'twins' ? students.some((s) => s.twins.length) : k === 'same' ? same.size > 0 : true))
+              .map(([k, label]) => (
               <button key={k} className={`fchip ${marks.includes(k) ? 'on' : ''}`} onClick={() => toggleMark(k)}>{label}</button>
             ))}
             {dimming && (
@@ -243,7 +282,10 @@ export function BoardPage() {
           <span><i className="d-care" style={{ background: careColor(70) }} /> 지도요구(색이 진할수록 높음)</span>
           <span><i className="d-transfer" /> 전학예정</span>
           <span><i className="d-avoid" /> 분리학생 있음</span>
-          <span><i className="d-viol" /> 분리 위반</span>
+          <span><i className="d-together" /> 같은 반 배정</span>
+          <span><span className="bmark twin">쌍</span> 쌍둥이</span>
+          <span><span className="bmark same">동</span> 동명이인</span>
+          <span><i className="d-viol" /> 조건 위반</span>
           <span><i className="d-note" /> 메모</span>
           <span className="muted">· 카드에 마우스를 올리면 자세한 내용이 보여요</span>
         </div>
@@ -253,12 +295,14 @@ export function BoardPage() {
       <div className="board" style={{ gridTemplateColumns: `repeat(${K + (columns.un.length ? 1 : 0)}, minmax(${dense ? 84 : 116}px, 1fr))` }}>
         {columns.cols.map(({ cls, list }) => {
           const st = ov.classes[cls - 1];
-          const conflict = conflictCols.has(cls) && classOf(assignment, dragged?.id ?? '', K) !== cls;
+          const fromCls = classOf(assignment, dragged?.id ?? '', K);
+          const conflict = conflictCols.has(cls) && fromCls !== cls;
+          const mateHere = !conflict && mateCols.has(cls) && fromCls !== cls;
           const isOver = overCol === cls && dragged && classOf(assignment, dragged.id, K) !== cls;
           return (
             <div
               key={cls}
-              className={`bcol ${isOver ? 'col-over' : ''} ${conflict ? 'col-conflict' : ''}`}
+              className={`bcol ${isOver ? 'col-over' : ''} ${conflict ? 'col-conflict' : ''} ${mateHere ? 'col-mate' : ''}`}
               onDragOver={(ev) => {
                 ev.preventDefault();
                 if (overCol !== cls) setOverCol(cls);
@@ -296,7 +340,8 @@ export function BoardPage() {
                       <span key={oc} style={{ background: classColor(+oc), flexGrow: n }} title={`${meta.fromGrade}-${oc}반 ${n}명`} />
                     ))}
                 </div>
-                {conflict && <div className="conflict-note">분리 학생 있음</div>}
+                {conflict && <div className="conflict-note">{conflictCols.get(cls)}</div>}
+                {mateHere && <div className="conflict-note mate">같은 반 배정 학생 있음</div>}
               </div>
               <div className={`bbody ${dense ? 'dense' : ''}`}>{list.map(renderCard)}</div>
             </div>
@@ -340,6 +385,13 @@ export function BoardPage() {
             {selected.avoid.length > 0 && (
               <> 분리: {selected.avoid.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')}</>
             )}
+            {selected.twins.length > 0 && (
+              <> · 쌍둥이: {selected.twins.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')}</>
+            )}
+            {selected.together.length > 0 && (
+              <> · 같은 반 배정: {selected.together.map((id) => byId.get(id)?.name).filter(Boolean).join(', ')}</>
+            )}
+            {same.has(selected.id) && <> · 동명이인 {same.get(selected.id)!.length + 1}명</>}
           </div>
           <Button size="sm" variant="ghost" icon={project.locks[selected.id] ? 'unlock' : 'lock'} onClick={() => useStore.getState().toggleLock(selected.id)}>
             {project.locks[selected.id] ? '잠금 해제' : '잠그기'}

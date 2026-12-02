@@ -2,7 +2,7 @@
   "name": "group-select",
   "productName": "반편성 도우미",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "초등학교 반편성(진급 반 배정) 도우미 — 성별·학습부진·지도요구·분리 조건을 고르게 맞춰 반을 나눕니다.",
   "author": "다있쌤 로디",
   "homepage": "https://github.com/janghwansangai/group-select",

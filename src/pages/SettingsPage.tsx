@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { AssignSettings, BaseMethod, Level, Strength, TransferMode } from '../types';
+import type { AssignSettings, BaseMethod, Level, Strength, TransferMode, TwinMode } from '../types';
 import { useStore } from '../store';
 import { Button, Icon, NumberInput, PageHeader, Segmented, Toggle } from '../components/ui';
 import { BalanceSummary } from '../components/StatsTable';
@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from '../lib/defaults';
 import { computeOverview } from '../lib/stats';
 import { performAssignment } from '../actions';
 import { formatDateTime } from '../lib/util';
+import { sameNameGroups } from '../lib/relations';
 
 const LEVELS: { value: Level; label: string }[] = [
   { value: 0, label: '끄기' },
@@ -29,6 +30,11 @@ export function SettingsPage() {
     const K = Math.max(1, meta.newClassCount);
     const fl = (n: number) => `${Math.floor(n / K)}${n % K ? `~${Math.ceil(n / K)}` : ''}`;
     const pairs = students.reduce((a, s) => a + s.avoid.length, 0) / 2;
+    const togetherPairs = students.reduce((a, s) => a + s.together.length, 0) / 2;
+    // 쌍둥이 묶음 수 (세쌍둥이도 한 묶음)
+    const twinStudents = students.filter((s) => s.twins.length);
+    const twinGroups = new Set(twinStudents.map((s) => [s.id, ...s.twins].sort()[0])).size;
+    const same = sameNameGroups(students);
     return {
       pool: pool.length,
       perClass: fl(counted.length),
@@ -38,6 +44,10 @@ export function SettingsPage() {
       slow: students.filter((s) => s.slow).length,
       high: students.filter((s) => s.care > 0 && s.care >= S.highThreshold).length,
       pairs,
+      togetherPairs,
+      twinGroups,
+      same,
+      sameStudents: same.reduce((a, g) => a + g.length, 0),
       locks: Object.keys(project.locks).length,
     };
   }, [students, S, meta, project.locks]);
@@ -174,6 +184,59 @@ export function SettingsPage() {
                 control={<Toggle checked={S.avoid} onChange={(v) => update({ avoid: v })} label={S.avoid ? '필수' : '꺼짐'} />}
               />
               <RuleRow
+                icon="link"
+                title="같은 반 배정 학생 함께"
+                desc={info.togetherPairs ? `지정된 ${info.togetherPairs}쌍은 반드시 같은 반에 배정합니다.` : '명단에서 ‘같은 반 배정’ 학생을 지정하면 반드시 같은 반에 배정합니다. (현재 지정 없음)'}
+                control={<Toggle checked={S.together} onChange={(v) => update({ together: v })} label={S.together ? '필수' : '꺼짐'} />}
+              />
+              <RuleRow
+                icon="twins"
+                title={`쌍둥이 배정${info.twinGroups ? ` (${info.twinGroups}쌍)` : ''}`}
+                desc={
+                  <>
+                    {!info.twinGroups
+                      ? '명단에서 쌍둥이를 지정하면 여기서 정한 대로 배정합니다. (현재 지정 없음)'
+                      : S.twinMode === 'apart'
+                        ? '쌍둥이 형제를 서로 다른 반에 배정합니다.'
+                        : S.twinMode === 'together'
+                          ? '쌍둥이 형제를 같은 반에 배정합니다.'
+                          : '쌍둥이 여부와 관계없이 배정합니다. (표시만 함)'}
+                    <br />
+                    <span className="muted">일부 쌍둥이만 다르게 하려면 명단에서 그 학생을 ‘같은 반 배정’이나 ‘분리’로 따로 지정하세요. 따로 지정한 것이 우선합니다.</span>
+                  </>
+                }
+                control={
+                  <Segmented<TwinMode>
+                    size="sm"
+                    value={S.twinMode}
+                    onChange={(v) => update({ twinMode: v })}
+                    options={[
+                      { value: 'apart', label: '다른 반으로' },
+                      { value: 'together', label: '같은 반으로' },
+                      { value: 'free', label: '상관없음' },
+                    ]}
+                  />
+                }
+              />
+              <RuleRow
+                icon="idcard"
+                title={`동명이인 다른 반으로${info.sameStudents ? ` (${info.sameStudents}명)` : ''}`}
+                desc={
+                  info.same.length ? (
+                    <>
+                      이름이 같은 학생을 서로 다른 반에 배정합니다.{' '}
+                      <span className="muted">
+                        {info.same.slice(0, 4).map((g) => `${g[0].name} ${g.length}명`).join(' · ')}
+                        {info.same.length > 4 ? ` 외 ${info.same.length - 4}개 이름` : ''}
+                      </span>
+                    </>
+                  ) : (
+                    '이름이 같은 학생이 있으면 서로 다른 반에 배정합니다. (지금 명단에는 없음)'
+                  )
+                }
+                control={<Toggle checked={S.sameNameApart} onChange={(v) => update({ sameNameApart: v })} label={S.sameNameApart ? '켜짐' : '꺼짐'} />}
+              />
+              <RuleRow
                 icon="lock"
                 title="잠근 학생 자리 유지"
                 desc={info.locks ? `결과 화면에서 잠근 ${info.locks}명은 다시 배정해도 지금 반에 그대로 둡니다.` : '결과 화면에서 학생을 잠그면, 다시 배정해도 그 반에 그대로 둡니다.'}
@@ -238,6 +301,24 @@ export function SettingsPage() {
               <dd>{info.male}명 / {info.female}명</dd>
               <dt>분리 조건</dt>
               <dd>{S.avoid ? `${info.pairs}쌍` : '적용 안 함'}</dd>
+              {info.togetherPairs > 0 && (
+                <>
+                  <dt>같은 반 배정</dt>
+                  <dd>{S.together ? `${info.togetherPairs}쌍` : '적용 안 함'}</dd>
+                </>
+              )}
+              {info.twinGroups > 0 && (
+                <>
+                  <dt>쌍둥이</dt>
+                  <dd>{info.twinGroups}쌍 · {S.twinMode === 'apart' ? '다른 반' : S.twinMode === 'together' ? '같은 반' : '상관없음'}</dd>
+                </>
+              )}
+              {info.sameStudents > 0 && (
+                <>
+                  <dt>동명이인</dt>
+                  <dd>{info.sameStudents}명 · {S.sameNameApart ? '다른 반' : '상관없음'}</dd>
+                </>
+              )}
               <dt>잠근 학생</dt>
               <dd>{S.keepLocks ? `${info.locks}명` : '적용 안 함'}</dd>
             </dl>
@@ -250,8 +331,8 @@ export function SettingsPage() {
           {ov && project.lastRun && (
             <div className="card result-card">
               <div className="result-head">
-                <span className={`result-icon ${ov.violationPairs.length ? 'warn' : 'ok'}`}>
-                  <Icon name={ov.violationPairs.length ? 'alert' : 'check'} size={18} strokeWidth={2.5} />
+                <span className={`result-icon ${ov.violations.length ? 'warn' : 'ok'}`}>
+                  <Icon name={ov.violations.length ? 'alert' : 'check'} size={18} strokeWidth={2.5} />
                 </span>
                 <div>
                   <strong>배정 결과</strong>
