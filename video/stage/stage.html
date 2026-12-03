@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>영상 무대</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root {
+    --blue: #2f5bd3;
+    --blue-d: #1f3f9e;
+    --ink: #0f172a;
+    --muted: #5b6478;
+    --font: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #eef2fa; font-family: var(--font); }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden;
+    background: radial-gradient(1200px 700px at 8% -10%, #dfe7fb 0%, rgba(223,231,251,0) 60%),
+                radial-gradient(900px 600px at 105% 110%, #e6e0fa 0%, rgba(230,224,250,0) 60%),
+                linear-gradient(180deg, #f3f6fc 0%, #edf1f9 100%); }
+  #win { position: absolute; left: 176px; top: 30px; width: 1568px; height: 882px; border-radius: 18px; overflow: hidden;
+    background: #fff; box-shadow: 0 30px 70px -20px rgba(30, 45, 90, .35), 0 0 0 1px rgba(15, 23, 42, .08); }
+  #cam { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0; }
+  .shot { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; opacity: 0; }
+  #marks { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; overflow: visible; z-index: 5; }
+  #ghost { position: absolute; z-index: 6; display: none; border-radius: 6px; box-shadow: 0 14px 28px -6px rgba(15, 23, 42, .45), 0 0 0 2px var(--blue);
+    background-repeat: no-repeat; }
+  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 34px; opacity: 0; transform-origin: 4px 3px; }
+  #addr { position: absolute; left: 26px; bottom: 24px; z-index: 7; opacity: 0; display: flex; align-items: center; gap: 12px;
+    background: #fff; color: var(--blue); font-size: 27px; font-weight: 750; letter-spacing: -0.01em; padding: 12px 26px 12px 20px; border-radius: 999px;
+    box-shadow: 0 14px 34px -12px rgba(30, 45, 90, .45), 0 0 0 2px #d7e0f8; }
+  #addr span { color: var(--muted); font-weight: 600; padding-right: 12px; border-right: 2px solid #e1e6f2; }
+  .url.url-sm { font-size: 34px; padding: 12px 34px; margin-top: 34px; border-radius: 18px; }
+  #ripple { position: absolute; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+    border: 4px solid var(--blue); opacity: 0; }
+
+  /* 자막 */
+  #subs { position: absolute; left: 120px; right: 120px; top: 916px; height: 164px; display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #subText { font-size: 37px; line-height: 1.42; font-weight: 600; color: var(--ink); text-align: center; letter-spacing: -0.01em;
+    max-width: 1560px; word-break: keep-all; text-wrap: balance; }
+  #subText b { color: var(--blue); font-weight: 750; }
+  #progress { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: linear-gradient(90deg, var(--blue), #6c8cf0); z-index: 21; }
+  #ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; z-index: 22; }
+  #ticks i { position: absolute; bottom: 0; width: 3px; height: 6px; background: #fff; opacity: .9; }
+
+  /* 카드 */
+  #card { position: absolute; inset: 0; z-index: 10; opacity: 0; display: flex; align-items: center; justify-content: center; padding-bottom: 170px;
+    background: radial-gradient(1100px 700px at 20% 0%, #dde6fb 0%, rgba(221,230,251,0) 60%),
+                radial-gradient(900px 600px at 100% 100%, #e4dcfa 0%, rgba(228,220,250,0) 60%),
+                linear-gradient(180deg, #f5f7fd 0%, #eceff8 100%); }
+  .c-wrap { text-align: center; }
+  .logo { width: 132px; height: 132px; border-radius: 32px; background: linear-gradient(145deg, #3a67e0, #2449b8); margin: 0 auto 38px;
+    display: grid; place-items: center; box-shadow: 0 24px 50px -18px rgba(47, 91, 211, .7); }
+  .c-title { font-size: 104px; font-weight: 800; letter-spacing: -0.035em; color: var(--ink); line-height: 1.08; }
+  .c-sub { font-size: 46px; font-weight: 700; color: var(--blue); margin-top: 22px; letter-spacing: -0.02em; }
+  .c-note { font-size: 30px; color: var(--muted); margin-top: 26px; font-weight: 500; }
+  .c-tag { display: inline-block; font-size: 34px; font-weight: 750; color: #fff; background: var(--blue); padding: 10px 28px; border-radius: 999px; margin-bottom: 30px; }
+  .c-ch { font-size: 96px; font-weight: 800; letter-spacing: -0.035em; color: var(--ink); }
+  .c-desc { font-size: 38px; color: var(--muted); margin-top: 22px; font-weight: 500; }
+  .dots { display: flex; gap: 14px; justify-content: center; margin-top: 46px; }
+  .dots span { width: 64px; height: 10px; border-radius: 6px; background: #d5dcee; }
+  .dots span.on { background: var(--blue); }
+  .dots span.done { background: #9fb3ea; }
+  .url { display: inline-block; margin-top: 34px; font-size: 50px; font-weight: 750; color: var(--blue); background: #fff; padding: 18px 44px; border-radius: 22px;
+    box-shadow: 0 18px 40px -18px rgba(47, 91, 211, .5), 0 0 0 2px #d7e0f8; letter-spacing: -0.01em; }
+  .credit { margin-top: 40px; font-size: 30px; color: var(--muted); font-weight: 500; }
+  .credit b { color: var(--ink); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="win">
+    <div id="cam">
+      <div id="shots"></div>
+      <svg id="marks" viewBox="0 0 1440 810"></svg>
+      <div id="ghost"></div>
+    </div>
+    <div id="addr"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>소개 사이트</span>group-select-guide.pages.dev</div>
+    <div id="ripple"></div>
+    <svg id="cursor" viewBox="0 0 34 34"><path d="M5 3 L5 27 L11.5 21 L15.8 30.5 L20.2 28.6 L16 19.3 L25 19.3 Z" fill="#111827" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  </div>
+  <div id="card"></div>
+  <div id="subs"><div id="subText"></div></div>
+  <div id="progress"></div>
+  <div id="ticks"></div>
+</div>
+<script src="stage.js"></script>
+</body>
+</html>

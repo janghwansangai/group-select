@@ -27,6 +27,7 @@
         <span>반편성 도우미</span>
       </a>
       <nav class="nav-links" aria-label="주요 메뉴">
+        <a href="#video">사용 영상</a>
         <a href="#features">기능</a>
         <a href="#how">사용 방법</a>
         <a href="#algorithm">배정 원리</a>
@@ -52,7 +53,10 @@
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
               <span id="primary-dl-label">무료 내려받기</span>
             </a>
-            <a class="btn btn-ghost btn-lg" href="#how">사용 방법 보기</a>
+            <a class="btn btn-ghost btn-lg" href="#video">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M10.2 8.6v6.8l5.3-3.4z" /></svg>
+              사용 영상 보기
+            </a>
           </div>
           <ul class="hero-points">
             <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>완전 무료</li>
@@ -80,6 +84,41 @@
         <div><b>±1명</b><span>반별 인원·남녀 수 차이</span></div>
         <div><b>0건</b><span>같은 반 불가 학생 위반</span></div>
         <div><b>3가지</b><span>윈도우 · 맥 · 설치 없는 HTML</span></div>
+      </div>
+    </section>
+
+    <!-- ── 사용 영상 (누를 때만 유튜브 플레이어를 불러옴 — app.js) ── -->
+    <section class="section alt" id="video">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow">사용 영상</p>
+          <h2>7분 영상으로 처음부터 끝까지</h2>
+          <p>실제 화면으로 명단 입력부터 출력까지 따라가요. 쌍둥이·분리 학생 같은 실제 사례도 함께 보여 드려요.</p>
+        </div>
+        <div class="video-grid">
+          <div class="video-box" id="video-box">
+            <a class="video-poster" id="video-play" href="https://youtu.be/Bl6YS_JSUKQ" target="_blank" rel="noopener" aria-label="사용 영상 재생 (6분 42초)">
+              <img src="img/video-poster.webp" width="1920" height="1080" alt="" loading="lazy" decoding="async" />
+              <span class="video-btn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.6v12.8a.8.8 0 0 0 1.2.7l10.2-6.4a.8.8 0 0 0 0-1.4L9.2 4.9A.8.8 0 0 0 8 5.6z" /></svg></span>
+              <span class="video-meta"><b>반편성 도우미 사용 방법</b><span>명단 입력부터 출력까지 6단계 · 6:42</span></span>
+            </a>
+          </div>
+          <div class="video-side">
+            <p class="video-side-title">보고 싶은 부분부터</p>
+            <ol class="chapters">
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ" data-t="0" target="_blank" rel="noopener"><time>0:00</time><span>프로그램 소개 · 내려받기</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=42" data-t="42" target="_blank" rel="noopener"><time>0:42</time><span>1단계 · 명단 입력</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=113" data-t="113" target="_blank" rel="noopener"><time>1:53</time><span>사례 · 특별히 챙길 학생</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=180" data-t="180" target="_blank" rel="noopener"><time>3:00</time><span>2단계 · 배정 설정</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=238" data-t="238" target="_blank" rel="noopener"><time>3:58</time><span>3단계 · 결과 확인 · 편집</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=277" data-t="277" target="_blank" rel="noopener"><time>4:37</time><span>4단계 · 편집 보드</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=327" data-t="327" target="_blank" rel="noopener"><time>5:27</time><span>5단계 · 출력</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=353" data-t="353" target="_blank" rel="noopener"><time>5:53</time><span>6단계 · 저장 · 보안</span></a></li>
+              <li><a href="https://youtu.be/Bl6YS_JSUKQ?t=380" data-t="380" target="_blank" rel="noopener"><time>6:20</time><span>도움말 · 마무리</span></a></li>
+            </ol>
+            <p class="video-note">재생을 누르면 유튜브 플레이어가 열려요(개인정보 보호 모드). <a href="https://youtu.be/Bl6YS_JSUKQ" target="_blank" rel="noopener">유튜브에서 보기</a></p>
+          </div>
+        </div>
       </div>
     </section>
 
