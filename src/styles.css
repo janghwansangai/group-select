@@ -685,25 +685,32 @@ table.grid td.center { text-align: center; }
 .sh-class { font-size: 14pt; font-weight: 800; }
 .sh-counts { font-size: 10pt; color: #333; font-weight: 600; }
 .sheet-foot { position: absolute; bottom: 7mm; right: 14mm; font-size: 8pt; color: #999; }
+/* --fit: 표가 종이에 다 들어가도록 PrintFit 이 종이마다 정하는 글자 배율 */
 .ptable { width: 100%; border-collapse: collapse; table-layout: auto; }
-.ptable th { background: #edf1f7; font-weight: 700; font-size: 9.5pt; padding: 1.5mm 1.5mm; border: 0.3mm solid #8d96a5; white-space: nowrap; }
-.ptable td { padding: 1.35mm 1.5mm; border: 0.3mm solid #a6aebb; text-align: center; font-size: 10pt; height: 6.8mm; }
-.ptable td.c-name { font-weight: 700; letter-spacing: 0.02em; }
-.ptable td.c-note, .ptable td.c-avoid, .ptable td.c-marks { text-align: left; font-size: 8.5pt; }
+.ptable th { background: #edf1f7; font-weight: 700; font-size: calc(9.5pt * var(--fit, 1)); padding: calc(1.5mm * var(--fit, 1)) calc(1.2mm * var(--fit, 1)); border: 0.3mm solid #8d96a5; word-break: keep-all; }
+.ptable td { padding: calc(1.35mm * var(--fit, 1)) calc(1.2mm * var(--fit, 1)); border: 0.3mm solid #a6aebb; text-align: center; font-size: calc(10pt * var(--fit, 1)); height: calc(6.8mm * var(--fit, 1)); }
+.ptable td.c-name { font-weight: 700; letter-spacing: 0.02em; word-break: keep-all; }
+.ptable td.c-oldClass, .ptable td.c-newClass { white-space: nowrap; }
+.ptable td.c-note, .ptable td.c-avoid, .ptable td.c-marks { text-align: left; font-size: calc(8.5pt * var(--fit, 1)); line-height: 1.35; }
 .ptable td.c-newNo, .ptable td.c-oldNo { width: 11mm; }
 .ptable td.g-M { color: #1f56c2; }
 .ptable td.g-F { color: #c22a6a; }
 .ptable td.b { font-weight: 700; }
 .ptable .sw { display: inline-block; width: 2.4mm; height: 2.4mm; border-radius: 0.6mm; margin-right: 1.2mm; vertical-align: 0.1mm; }
-.ptable.summary td { height: 8.5mm; }
+.ptable.summary td { height: calc(8.5mm * var(--fit, 1)); }
 .ptable .origins { text-align: left; }
 .origin-tag { display: inline-block; font-size: 8.5pt; padding: 0.2mm 1.4mm; border-radius: 1mm; border: 0.3mm solid #bbb; margin: 0.4mm 0.6mm 0.4mm 0; }
 .total-row td { font-weight: 800; background: #f4f6fa; }
-.split { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 5mm; }
 .split-cap { font-weight: 800; font-size: 10.5pt; padding: 1mm 2mm; margin-bottom: 1.5mm; border-radius: 1mm; }
 .split-cap.m { background: #e7eefc; color: #1f56c2; }
 .split-cap.f { background: #fce8f1; color: #c22a6a; }
-.split .ptable td, .split .ptable th { font-size: 9pt; padding: 1.2mm 1mm; }
+.split .ptable td, .split .ptable th { font-size: calc(9pt * var(--fit, 1)); padding: calc(1.2mm * var(--fit, 1)) calc(1mm * var(--fit, 1)); }
+/* 그래도 넘치는 종이: 긴 글만 한 줄로 줄임 (학생이 잘리는 것보다 나음) */
+.sheet.fit-short .ptable td.c-note, .sheet.fit-short .ptable td.c-avoid, .sheet.fit-short .ptable td.c-marks { max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet.fit-short .ptable td.c-name { max-width: 24mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet.fit-short .split .ptable th { word-break: break-all; }
+.sheet.fit-short .split .ptable td.c-name { max-width: 15mm; }
 
 .print-root { position: fixed; left: -100000px; top: 0; pointer-events: none; }
 

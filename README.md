@@ -68,6 +68,7 @@
 npm install
 npm run dev        # 개발 서버
 npm run build      # 반편성 프로그램.html 다시 생성
+npm run test:print # 인쇄·PDF·엑셀에서 빠지는 학생이 없는지 시험 (빌드한 뒤, 크롬 필요)
 npm run desktop    # 설치판(Electron)으로 실행해 보기
 npm run dist:mac   # 맥 설치 파일 만들기 (release/)
 ```

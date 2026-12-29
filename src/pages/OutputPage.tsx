@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { ColumnKey, NumberingMode } from '../types';
 import { useStore, toast } from '../store';
 import { Button, EmptyState, Icon, PageHeader, Segmented, Toggle } from '../components/ui';
+import { PrintFit } from '../components/PrintFit';
 import { PrintPages } from '../components/PrintPages';
 import { COLUMN_ORDER, columnLabel, defaultTitle, exportPdf, exportResultExcel } from '../lib/exporter';
 import { oldClassList } from '../lib/stats';
@@ -96,6 +97,8 @@ export function OutputPage() {
           </>
         }
       />
+
+      <PrintFit />
 
       <div className="output-layout">
         <aside className="card output-opts">

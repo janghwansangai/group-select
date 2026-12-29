@@ -2,7 +2,7 @@
   "name": "group-select",
   "productName": "반편성 도우미",
   "private": true,
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "초등학교 반편성(진급 반 배정) 도우미 — 성별·학습부진·지도요구·분리 조건을 고르게 맞춰 반을 나눕니다.",
   "author": "다있쌤 로디",
   "homepage": "https://github.com/janghwansangai/group-select",
@@ -12,6 +12,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/copy-dist.mjs",
     "preview": "vite preview",
+    "test:print": "node scripts/print-test.mjs",
     "desktop": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never"
@@ -35,5 +36,14 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "overrides": {
+    "archiver": "^8.0.0",
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1",
+    "tar": "^8.2.3",
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   }
 }

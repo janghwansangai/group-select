@@ -313,6 +313,19 @@ export async function exportResultExcel(p: Project, classes: number[]) {
 }
 
 // ── PDF ────────────────────────────────────────────────────
+/** PDF 그림에는 CSS 줄임표가 그려지지 않으므로, 칸보다 긴 글은 직접 줄이고 '…'를 붙임 (복사본에만) */
+function ellipsize(root: HTMLElement) {
+  const cells = [...root.querySelectorAll<HTMLElement>('.fit-short td')].filter((td) => !td.children.length && td.scrollWidth > td.clientWidth);
+  const widths = cells.map((td) => td.clientWidth);
+  cells.forEach((td, i) => {
+    const text = [...(td.textContent || '')];
+    // 넘치는 만큼 어림해 줄인 뒤 한 글자씩 맞춤 (아주 긴 글도 빠르게)
+    let n = Math.min(text.length - 1, Math.ceil((text.length * widths[i]) / td.scrollWidth) + 2);
+    do td.textContent = text.slice(0, n).join('') + '…';
+    while (td.scrollWidth > widths[i] && --n > 0);
+  });
+}
+
 export async function exportPdf(pages: HTMLElement[], filename: string, onProgress?: (i: number, n: number) => void) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -329,6 +342,7 @@ export async function exportPdf(pages: HTMLElement[], filename: string, onProgre
           root.style.left = '0px';
           root.style.top = '0px';
           root.style.position = 'absolute';
+          ellipsize(root);
         }
       },
     });
